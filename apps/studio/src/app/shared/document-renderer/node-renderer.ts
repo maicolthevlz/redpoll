@@ -3,9 +3,9 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Component, computed, effect, input, signal } from '@angular/core';
 import {
   ALL_CATEGORIES, categoryCounts, columnCountOf, dimensionToCss, hasVisibleFilters, imageObjectFit,
-  isNodeType, nodeChildren, ratioParts, visibleCards,
+  isNodeType, nodeChildren, ratioParts, readableForeground, visibleCards,
 } from '@redpoll/site-model';
-import type { CollectionNode, ColumnsNode, ContainerNode, GridNode, NodeStyle, SiteNode, StackNode, StructuralNode } from '@redpoll/site-model';
+import type { CollectionNode, ColumnsNode, ContainerNode, GridNode, NodeColor, NodeStyle, SiteNode, StackNode, StructuralNode } from '@redpoll/site-model';
 
 import { CollectionFilters } from './collection-filters';
 import { MediaImage } from '../media-image/media-image';
@@ -432,6 +432,75 @@ export function layoutAttributes(node: SiteNode): Record<string, string | null> 
   return attrs;
 }
 
+/** Un color del contrato a valor CSS. */
+function cssColor(color: NodeColor): string {
+  return color.role === 'inherit' ? (color.custom ?? 'transparent') : `var(--site-${color.role})`;
+}
+
+/**
+ * Fondo del nodo y el primer plano que se lee encima.
+ *
+ * Antes sólo se traducía `solid`, de modo que un degradado declarado por una
+ * plantilla no llegaba nunca al CSS. En un degradado el primer plano se calcula
+ * contra el color de arranque: es el que ocupa el borde superior, donde casi
+ * siempre cae el titular.
+ *
+ * `image` queda fuera a propósito: su `assetId` se resuelve contra la librería
+ * de medios de forma asíncrona y aquí no hay forma de esperarlo.
+ */
+function backgroundValue(background: NodeStyle['background']): { value: string; on?: string } | undefined {
+  if (!background) return undefined;
+  if (background.kind === 'solid' && background.color) {
+    const on = onBackground(background.color);
+    return { value: cssColor(background.color), ...(on ? { on } : {}) };
+  }
+  if (background.kind === 'gradient' && background.from && background.to) {
+    const angle = background.angle ?? 180;
+    const on = onBackground(background.from);
+    return {
+      value: `linear-gradient(${angle}deg, ${cssColor(background.from)}, ${cssColor(background.to)})`,
+      ...(on ? { on } : {}),
+    };
+  }
+  return undefined;
+}
+
+/**
+ * Color de texto legible sobre el fondo declarado por el nodo.
+ *
+ * Con un papel del tema se delega en el token que ya calculó
+ * `themeToVars`; con un color explícito se resuelve aquí, que es el único sitio
+ * donde ese valor se conoce. Un fondo que no se sabe leer no produce nada, y el
+ * texto sigue heredando como antes.
+ */
+function onBackground(background: NodeColor): string | undefined {
+  if (background.role !== 'inherit') {
+    return ['primary', 'secondary', 'background'].includes(background.role)
+      ? `var(--site-on-${background.role})`
+      : undefined;
+  }
+  return background.custom ? readableForeground(background.custom) : undefined;
+}
+
+/**
+ * `on-primary` significa «el color que se lee sobre esta superficie», no
+ * literalmente el primario del tema: las plantillas lo usan igual sobre fondos
+ * primarios y secundarios. Por eso resuelve primero al primer plano del propio
+ * nodo y sólo cae al token global cuando el nodo no declara fondo.
+ */
+function colorValue(color: NodeColor): string {
+  if (color.role === 'inherit') return color.custom ?? 'inherit';
+  if (color.role === 'on-primary') return 'var(--node-on-bg, var(--site-on-primary))';
+  // Un papel de marca **como texto** usa su variante legible, no el color puro.
+  // El primario y el secundario están elegidos para pintar superficies y filetes,
+  // donde la saturación es una virtud; leídos sobre un fondo claro se quedan por
+  // debajo del umbral. La variante conserva el matiz y sí se lee, así que la
+  // identidad no se pierde: el color pleno sigue usándose donde es fondo.
+  if (color.role === 'primary') return 'var(--site-primary-readable, var(--site-primary))';
+  if (color.role === 'secondary') return 'var(--site-secondary-readable, var(--site-secondary))';
+  return `var(--site-${color.role})`;
+}
+
 /**
  * Traduce el estilo tipado a variables CSS. Los escalones se resuelven contra
  * los tokens del tema, de modo que una plantilla aporta valores y no HTML.
@@ -457,15 +526,16 @@ export function styleToVars(style: NodeStyle | undefined): Record<string, string
   if (style.border?.style) vars['--node-border'] = `var(--site-border-${style.border.style})`;
   if (style.typography?.size) vars['--node-size'] = `var(--site-text-${style.typography.size})`;
   if (style.typography?.weight) vars['--node-weight'] = `var(--site-weight-${style.typography.weight})`;
-  if (style.color) {
-    vars['--node-color'] = style.color.role === 'inherit'
-      ? (style.color.custom ?? 'inherit')
-      : `var(--site-${style.color.role})`;
+  // Un nodo con fondo sólido publica **su** color de texto legible en
+  // `--node-on-bg`. Se hereda a propósito: el titular y el párrafo que viven
+  // dentro de una sección de marca no declaran color y deben leerse igual.
+  const background = backgroundValue(style.background);
+  if (background) {
+    vars['--node-bg'] = background.value;
+    if (background.on) vars['--node-on-bg'] = background.on;
   }
-  if (style.background?.kind === 'solid' && style.background.color) {
-    vars['--node-bg'] = style.background.color.role === 'inherit'
-      ? (style.background.color.custom ?? 'transparent')
-      : `var(--site-${style.background.color.role})`;
+  if (style.color) {
+    vars['--node-color'] = colorValue(style.color);
   }
   if (style.layout?.columns) vars['--node-columns'] = String(style.layout.columns);
   return vars;

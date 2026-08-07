@@ -31,6 +31,18 @@
 
 [data-node-type] { margin-block:var(--node-margin-block,0); padding-block:var(--node-pad-block,0); padding-inline:var(--node-pad-inline,0); }
 
+/* Cualquier nodo que declare fondo lo dibuja.
+ *
+ * Hasta aquí `--node-bg` sólo lo consumía la tarjeta, así que una sección, un
+ * contenedor o una columna con fondo de marca se emitían transparentes: las
+ * plantillas declaraban superficies que no llegaban a verse y todo el sitio
+ * salía plano. La variable no se hereda, así que sólo pinta quien la declara.
+ *
+ * Con el fondo viaja el color del contenido: el titular y el párrafo de una
+ * sección de marca no declaran color y deben leerse sobre ella. */
+[data-node-type][style*='--node-bg'] { background:var(--node-bg); }
+[data-node-type][style*='--node-on-bg'] { color:var(--node-color,var(--node-on-bg)); }
+
 /* ── Container: sólo tres anchos, ninguno arbitrario ───────────────────────── */
 [data-node-type='container'] { margin-inline:auto; width:100%; }
 [data-node-type='container'][data-width='full'] { max-width:none; padding-inline:var(--node-pad-inline,0); }
@@ -87,10 +99,20 @@
   text-decoration:none;
 }
 .node-button[data-emphasis='primary'] { background:var(--site-primary); color:var(--site-on-primary,#fff); }
-.node-button[data-emphasis='secondary'] { background:var(--site-surface-subtle,transparent); box-shadow:inset 0 0 0 1px var(--site-primary); color:var(--site-primary); }
-.node-button[data-emphasis='ghost'] { background:transparent; color:var(--site-primary); }
+/* El texto usa el primario ya ajustado al fondo; el filete conserva el color de
+ * marca puro, que es donde la identidad se ve sin comprometer la lectura. */
+.node-button[data-emphasis='secondary'] { background:var(--site-surface-subtle,transparent); box-shadow:inset 0 0 0 1px var(--site-primary); color:var(--node-color,var(--site-primary-readable,var(--site-primary))); }
+.node-button[data-emphasis='ghost'] { background:transparent; color:var(--node-color,var(--site-primary-readable,var(--site-primary))); }
 
-.node-badge { background:var(--site-surface-subtle,transparent); border-radius:var(--site-radius-pill); display:inline-block; font-size:var(--site-text-xs); letter-spacing:.1em; padding:.4rem .7rem; }
+/* El fondo de la etiqueta se deriva de su propio texto, no de una superficie
+ * clara fija: con `--site-surface-subtle` una etiqueta dentro de un pie oscuro
+ * quedaba en crema sobre crema. Al teñir con `currentColor` el realce funciona
+ * igual sobre fondo claro y oscuro, y el texto siempre contrasta con él. */
+/* La etiqueta aplica **su** color y **su** tamaño. Sin esto ignoraba el
+ * `--node-color` que ya venía calculado —una etiqueta sobre fondo de marca salía
+ * con el color del texto del sitio, no con el que se lee encima— y el tamaño
+ * declarado por el nodo no llegaba nunca. */
+.node-badge { background:var(--node-bg,color-mix(in srgb, currentColor 12%, transparent)); border-radius:var(--site-radius-pill); color:var(--node-color,var(--node-on-bg,inherit)); display:inline-block; font-size:var(--node-size,var(--site-text-xs)); letter-spacing:.1em; padding:.4rem .7rem; }
 .node-stat { display:flex; flex-direction:column; }
 .node-stat strong { font-size:var(--site-text-3xl); }
 .node-social { display:flex; gap:.8rem; list-style:none; margin:0; padding:0; }
@@ -468,7 +490,7 @@ h1 { font-family:var(--site-font-heading); font-size:var(--node-size,var(--site-
 h2 { font-family:var(--site-font-heading); font-size:var(--node-size,var(--site-text-2xl)); font-weight:var(--node-weight,var(--site-weight-bold)); letter-spacing:-.03em; line-height:1.1; margin:0; }
 h3 { font-family:var(--site-font-heading); font-size:var(--node-size,var(--site-text-xl)); font-weight:var(--node-weight,var(--site-weight-semibold)); margin:0; }
 h4,h5,h6 { font-family:var(--site-font-heading); font-size:var(--node-size,var(--site-text-lg)); margin:0; }
-p { color:var(--node-color,inherit); font-size:var(--node-size,var(--site-text-md)); line-height:1.6; margin:0; }
+p { color:var(--node-color,var(--node-on-bg,inherit)); font-size:var(--node-size,var(--site-text-md)); line-height:1.6; margin:0; }
 ul,ol { margin:0; padding-inline-start:1.2rem; }
 blockquote { border-inline-start:3px solid var(--site-primary); margin:0; padding-inline-start:var(--site-space-md); }
 cite { display:block; font-size:var(--site-text-sm); font-style:normal; margin-top:.4rem; opacity:.7; }
@@ -478,7 +500,7 @@ img { display:block; max-width:100%; }
  * claro como dentro de un pie oscuro— y sólo se subraya al apuntarlo. El nodo
  * puede imponer su propio color por `--node-color`. */
 .node-link {
-  color:var(--node-color,inherit);
+  color:var(--node-color,var(--node-on-bg,inherit));
   font-size:var(--node-size,inherit);
   text-decoration:none;
   text-underline-offset:.18em;

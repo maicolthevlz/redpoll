@@ -155,14 +155,14 @@
     "semantic_hash": "85fd7e484a1a4cd634e944963af665ef"
   },
   "packages/site-model/package.json": {
-    "mtime": 1785982850.7322369,
-    "ast_hash": "652b7661f8e75e361dc75ce1bf0ac9bf",
-    "semantic_hash": "652b7661f8e75e361dc75ce1bf0ac9bf"
+    "mtime": 1786071088.9684532,
+    "ast_hash": "eaa7ff8c28f4b20199ed29d1a0697c9f",
+    "semantic_hash": "eaa7ff8c28f4b20199ed29d1a0697c9f"
   },
   "packages/site-model/src/index.ts": {
-    "mtime": 1786032517.6340027,
-    "ast_hash": "ed768b4c57357a273905b2abc227cfdc",
-    "semantic_hash": "ed768b4c57357a273905b2abc227cfdc"
+    "mtime": 1786073691.274046,
+    "ast_hash": "d59ab51a7446a20e0b6b00dcab2c25fc",
+    "semantic_hash": "d59ab51a7446a20e0b6b00dcab2c25fc"
   },
   "packages/site-model/test/site-model.test.mjs": {
     "mtime": 1785880074.5003228,
@@ -282,7 +282,7 @@
   "AGENTS.md": {
     "mtime": 1785619354.1230843,
     "ast_hash": "21ceb6533048be51308e69e7b74a35cf",
-    "semantic_hash": ""
+    "semantic_hash": "21ceb6533048be51308e69e7b74a35cf"
   },
   "KNOWN-ISSUES.md": {
     "mtime": 1786051441.5389109,
@@ -292,27 +292,27 @@
   "OUT-OF-SCOPE.md": {
     "mtime": 1785552183.6014686,
     "ast_hash": "2440340f7128dcb9ce7242c6edc99149",
-    "semantic_hash": ""
+    "semantic_hash": "2440340f7128dcb9ce7242c6edc99149"
   },
   "README.md": {
     "mtime": 1785624570.3160768,
     "ast_hash": "f457a217fd51607ff3bf4bc6f6afb2aa",
-    "semantic_hash": ""
+    "semantic_hash": "f457a217fd51607ff3bf4bc6f6afb2aa"
   },
   "VERSIONS.md": {
     "mtime": 1785624733.0807376,
     "ast_hash": "c9844866f3b6557a46bc91ae8508c084",
-    "semantic_hash": ""
+    "semantic_hash": "c9844866f3b6557a46bc91ae8508c084"
   },
   "apps/studio/README.md": {
     "mtime": 1785170757.0562792,
     "ast_hash": "dc6b03d41704bbbd9bb194fa11efa075",
-    "semantic_hash": ""
+    "semantic_hash": "dc6b03d41704bbbd9bb194fa11efa075"
   },
   "apps/studio/src/index.html": {
     "mtime": 1785554675.6076157,
     "ast_hash": "6c06c6fedba735915d352dfe004f25f8",
-    "semantic_hash": ""
+    "semantic_hash": "6c06c6fedba735915d352dfe004f25f8"
   },
   "graphify-out/memory/query_20260801_225350_localizar_el_flujo_crear_sitio__editor__a\u00f1adir_blo.md": {
     "mtime": 1785624830.8480256,
@@ -479,11 +479,6 @@
     "ast_hash": "c0f376f2053a887f6e05ad03010732f2",
     "semantic_hash": ""
   },
-  "apps/api/App_Data/sites.json": {
-    "mtime": 1785858851.2746868,
-    "ast_hash": "",
-    "semantic_hash": ""
-  },
   "apps/api/Controllers/SitesController.cs": {
     "mtime": 1785703358.401979,
     "ast_hash": "fdbd2ca17d0b0ac1a60ec6a62ca91cf2",
@@ -612,7 +607,7 @@
   "apps/studio/public/assets/content-packs/fuego-y-sal/hero-food-1536.webp": {
     "mtime": 1785711548.0815966,
     "ast_hash": "1908e9429430d0875776169fc44e7cb1",
-    "semantic_hash": ""
+    "semantic_hash": "1908e9429430d0875776169fc44e7cb1"
   },
   "apps/studio/public/assets/content-packs/fuego-y-sal/hero-food-320.webp": {
     "mtime": 1785711548.0717897,
@@ -750,9 +745,9 @@
     "semantic_hash": "22e20058af435a98babb4cad38a226e7"
   },
   "apps/studio/src/app/shared/document-renderer/node-renderer.ts": {
-    "mtime": 1786025737.9854312,
-    "ast_hash": "94c349ee674936543a4ac775ec094a54",
-    "semantic_hash": "94c349ee674936543a4ac775ec094a54"
+    "mtime": 1786074269.6733804,
+    "ast_hash": "312b4d3bd35f9141e69874aad5184d28",
+    "semantic_hash": "312b4d3bd35f9141e69874aad5184d28"
   },
   "apps/studio/src/app/shared/document-renderer/page-renderer.ts": {
     "mtime": 1786050478.2884781,
@@ -765,9 +760,9 @@
     "semantic_hash": "de0158234893fd1cc199d44b335ff20d"
   },
   "apps/studio/src/app/shared/document-renderer/site-document-renderer.ts": {
-    "mtime": 1786025128.2594445,
-    "ast_hash": "d21c96cad28094f591b88e8e2ff020b4",
-    "semantic_hash": "d21c96cad28094f591b88e8e2ff020b4"
+    "mtime": 1786074333.054414,
+    "ast_hash": "a1bc3f3a378f4a45122bad0b9d0569c4",
+    "semantic_hash": "a1bc3f3a378f4a45122bad0b9d0569c4"
   },
   "apps/studio/src/app/features/renderer-demo/renderer-demo.html": {
     "mtime": 1785984703.0279222,
@@ -1213,5 +1208,45 @@
     "mtime": 1786051373.021391,
     "ast_hash": "e73cd40754bcccc67e4d68e39fb2e1de",
     "semantic_hash": "e73cd40754bcccc67e4d68e39fb2e1de"
+  },
+  "packages/site-model/src/document/contrast.ts": {
+    "mtime": 1786073670.330107,
+    "ast_hash": "dd01ef386606751c867fc8db70353aed",
+    "semantic_hash": "dd01ef386606751c867fc8db70353aed"
+  },
+  "packages/site-model/test/contrast.test.mjs": {
+    "mtime": 1786073691.2780447,
+    "ast_hash": "1b44b6db5a54c1b381b8b54326e391ad",
+    "semantic_hash": "1b44b6db5a54c1b381b8b54326e391ad"
+  },
+  "docs/progress/BLOQUE-11B-DIRECCION-ARTISTICA.md": {
+    "mtime": 1786074796.2883737,
+    "ast_hash": "2b550251b2e4849ec33552f85a946c38",
+    "semantic_hash": "2b550251b2e4849ec33552f85a946c38"
+  },
+  "docs/progress/evidence/block-11-templates/README.md": {
+    "mtime": 1786069755.9980981,
+    "ast_hash": "31a3878b6c9c343d7566e21d68b8088c",
+    "semantic_hash": "31a3878b6c9c343d7566e21d68b8088c"
+  },
+  "docs/progress/evidence/block-11-templates/01-gallery-desktop.webp": {
+    "mtime": 1786069659.985474,
+    "ast_hash": "df6ad255e5956b3f6eef9ab998776aba",
+    "semantic_hash": "df6ad255e5956b3f6eef9ab998776aba"
+  },
+  "docs/progress/evidence/block-11-templates/02-restaurante-brasa-y-sal-desktop.webp": {
+    "mtime": 1786069663.6364524,
+    "ast_hash": "9d1550db56d24bd2c2aecdd2d04c7d13",
+    "semantic_hash": "9d1550db56d24bd2c2aecdd2d04c7d13"
+  },
+  "docs/progress/evidence/block-11-templates/13-editor-desktop.webp": {
+    "mtime": 1786069707.3595796,
+    "ast_hash": "299fe6c51c4c293643eccb4570d5f0b4",
+    "semantic_hash": "299fe6c51c4c293643eccb4570d5f0b4"
+  },
+  "docs/progress/evidence/block-11-templates/14-editor-mobile.webp": {
+    "mtime": 1786069708.4603336,
+    "ast_hash": "77a6be372e77cc1d06586a29dc0e21ca",
+    "semantic_hash": "77a6be372e77cc1d06586a29dc0e21ca"
   }
 }

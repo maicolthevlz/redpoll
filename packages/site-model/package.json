@@ -16,7 +16,7 @@
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test test/site-model.test.mjs test/site-document.test.mjs test/node-ops.test.mjs test/legacy-projection.test.mjs test/page-routing.test.mjs test/image-presentation.test.mjs test/collections.test.mjs test/panels.test.mjs test/carousels.test.mjs test/collection-filters.test.mjs"
+    "test": "npm run build && node --test test/site-model.test.mjs test/site-document.test.mjs test/node-ops.test.mjs test/legacy-projection.test.mjs test/page-routing.test.mjs test/image-presentation.test.mjs test/collections.test.mjs test/panels.test.mjs test/carousels.test.mjs test/collection-filters.test.mjs test/contrast.test.mjs"
   },
   "keywords": [],
   "author": "",

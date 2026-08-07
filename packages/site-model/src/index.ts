@@ -40,6 +40,12 @@ export { SITE_DOCUMENT_VERSION, isSiteDocumentV3 } from './document/site-documen
 export type {
   PageDocument, PageNavigation, PageShellConfig, SiteAsset, SiteDocumentV3, SiteSeo, SiteSettings, SiteShell,
 } from './document/site-document.js';
+export {
+  CONTRAST_AA, CONTRAST_AA_LARGE, FOREGROUND_DARK, FOREGROUND_LIGHT,
+  contrastRatio, ensureContrast, ensureContrastAgainst, meetsContrast, mixColors, mixWeighted,
+  parseColor, readableForeground, relativeLuminance,
+} from './document/contrast.js';
+export type { Rgb } from './document/contrast.js';
 export { VALIDATION_CODES, validateSiteDocument, validationErrors } from './document/validate.js';
 export type { ValidationCode, ValidationIssue, ValidationResult } from './document/validate.js';
 export {

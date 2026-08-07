@@ -1,5 +1,5 @@
 import { Component, computed, input } from '@angular/core';
-import { fontStack } from '@redpoll/site-model';
+import { ensureContrastAgainst, fontStack, mixWeighted, readableForeground } from '@redpoll/site-model';
 import type { ContainerWidth, PreviewDevice, SiteDocumentV3, SiteFont, SiteTheme } from '@redpoll/site-model';
 
 import { PageRenderer } from './page-renderer';
@@ -50,6 +50,11 @@ export function themeToVars(theme: SiteTheme): Record<string, string> {
   const border = theme.border ?? 'hairline';
   const step = (rem: number) => `${(rem * density * scale).toFixed(3)}rem`;
   const surfaceBase = surfaceColor(surface, theme);
+  // Los fondos reales sobre los que puede caer texto de marca. Se calculan de
+  // las mismas recetas que el CSS, así que son exactamente los que el navegador
+  // va a pintar detrás.
+  const canvases = [theme.background, ...(['base', 'subtle', 'raised'] as const)
+    .map((slot) => mixWeighted(surfaceRecipes(surface, theme)[slot]))];
   // De menos a más, en rem. Son las cuatro medidas del contrato: no hay un
   // ancho libre que el usuario pueda escribir.
   const containerWidths: Record<ContainerWidth, number> = {
@@ -63,8 +68,25 @@ export function themeToVars(theme: SiteTheme): Record<string, string> {
     '--site-secondary': theme.secondary,
     '--site-background': theme.background,
     '--site-text': theme.text,
-    '--site-muted': `color-mix(in srgb, ${theme.text} 62%, transparent)`,
-    '--site-on-primary': '#fff',
+    // El texto atenuado era el texto al 62 % de opacidad, y sobre un fondo claro
+    // se quedaba en 4,3. Se calcula como mezcla real con el fondo y se ajusta
+    // hasta el umbral: sigue leyéndose como secundario, pero se lee.
+    '--site-muted': ensureContrastAgainst(mixWeighted([[theme.text, 62], [theme.background, 38]]), canvases),
+    // Se calculan por luminancia, no se fijan: `#fff` a secas dejaba el texto
+    // invisible en cuanto una plantilla usaba un primario claro. Ver
+    // `readableForeground` en el modelo.
+    '--site-on-primary': readableForeground(theme.primary),
+    '--site-on-secondary': readableForeground(theme.secondary),
+    '--site-on-background': readableForeground(theme.background),
+    // El color de marca **como texto**. Un primario medio —verde lima, cian,
+    // naranja— se queda en 3,2 de contraste y dejaba ilegible el botón
+    // secundario de media biblioteca; se ajusta conservando el matiz en vez de
+    // sustituirlo por negro, y contra el fondo **más desfavorable** de los que
+    // el motor genera,
+    // no contra el del tema: así el mismo color se lee sobre la cabecera, sobre
+    // una tarjeta y sobre la superficie sutil, sin ningún margen inventado.
+    '--site-primary-readable': ensureContrastAgainst(theme.primary, canvases),
+    '--site-secondary-readable': ensureContrastAgainst(theme.secondary, canvases),
     '--site-font-heading': headingFont,
     '--site-font-body': bodyFont,
     '--site-scale': String(scale),
@@ -111,40 +133,68 @@ export function themeToVars(theme: SiteTheme): Record<string, string> {
   };
 }
 
-function surfaceColor(surface: NonNullable<SiteTheme['surface']>, theme: SiteTheme): { base: string; subtle: string; raised: string; overlay: string } {
+/** Una superficie es una mezcla ponderada de colores del tema. */
+type SurfaceRecipe = readonly (readonly [string, number])[];
+type SurfaceSet = Record<'base' | 'subtle' | 'raised' | 'overlay', SurfaceRecipe>;
+
+/**
+ * Recetas de superficie.
+ *
+ * Los pesos viven **una sola vez** y alimentan dos cosas: el `color-mix()` que
+ * va al CSS y el color real que necesita el cálculo de contraste. Cuando cada
+ * uno tenía su copia, el ajuste del color de marca se hacía contra un fondo que
+ * no era el que acababa detrás del texto.
+ */
+function surfaceRecipes(surface: NonNullable<SiteTheme['surface']>, theme: SiteTheme): SurfaceSet {
   const background = theme.background;
   const text = theme.text;
+  const { primary, secondary } = theme;
   switch (surface) {
     case 'glass':
       return {
-        base: `color-mix(in srgb, ${background} 72%, #ffffff 28%)`,
-        subtle: `color-mix(in srgb, ${background} 62%, ${theme.primary} 12%, #ffffff 26%)`,
-        raised: `color-mix(in srgb, ${background} 52%, ${theme.primary} 18%, #ffffff 30%)`,
-        overlay: `color-mix(in srgb, ${background} 40%, ${text} 12%, #ffffff 48%)`,
+        base: [[background, 72], ['#ffffff', 28]],
+        subtle: [[background, 62], [primary, 12], ['#ffffff', 26]],
+        raised: [[background, 52], [primary, 18], ['#ffffff', 30]],
+        overlay: [[background, 40], [text, 12], ['#ffffff', 48]],
       };
     case 'raised':
       return {
-        base: `color-mix(in srgb, ${background} 86%, #ffffff 14%)`,
-        subtle: `color-mix(in srgb, ${background} 78%, ${theme.primary} 8%, #ffffff 14%)`,
-        raised: `color-mix(in srgb, ${background} 66%, ${text} 12%, #ffffff 22%)`,
-        overlay: `color-mix(in srgb, ${background} 58%, ${text} 16%, #ffffff 26%)`,
+        base: [[background, 86], ['#ffffff', 14]],
+        subtle: [[background, 78], [primary, 8], ['#ffffff', 14]],
+        raised: [[background, 66], [text, 12], ['#ffffff', 22]],
+        overlay: [[background, 58], [text, 16], ['#ffffff', 26]],
       };
     case 'flat':
       return {
-        base: background,
-        subtle: `color-mix(in srgb, ${background} 92%, ${text} 8%)`,
-        raised: `color-mix(in srgb, ${background} 84%, ${text} 16%)`,
-        overlay: `color-mix(in srgb, ${background} 74%, ${text} 26%)`,
+        base: [[background, 100]],
+        subtle: [[background, 92], [text, 8]],
+        raised: [[background, 84], [text, 16]],
+        overlay: [[background, 74], [text, 26]],
       };
     case 'soft':
     default:
       return {
-        base: `color-mix(in srgb, ${background} 94%, ${theme.secondary} 6%)`,
-        subtle: `color-mix(in srgb, ${background} 88%, ${theme.primary} 12%)`,
-        raised: `color-mix(in srgb, ${background} 80%, ${text} 20%)`,
-        overlay: `color-mix(in srgb, ${background} 68%, ${text} 10%, #ffffff 22%)`,
+        base: [[background, 94], [secondary, 6]],
+        subtle: [[background, 88], [primary, 12]],
+        raised: [[background, 80], [text, 20]],
+        overlay: [[background, 68], [text, 10], ['#ffffff', 22]],
       };
   }
+}
+
+function recipeToCss(recipe: SurfaceRecipe): string {
+  if (recipe.length === 1) return recipe[0]![0];
+  return `color-mix(in srgb, ${recipe.map(([color, weight]) => `${color} ${weight}%`).join(', ')})`;
+}
+
+function surfaceColor(surface: NonNullable<SiteTheme['surface']>, theme: SiteTheme): { base: string; subtle: string; raised: string; overlay: string } {
+  const recipes = surfaceRecipes(surface, theme);
+  return {
+    base: recipeToCss(recipes.base),
+    subtle: recipeToCss(recipes.subtle),
+    raised: recipeToCss(recipes.raised),
+    overlay: recipeToCss(recipes.overlay),
+  };
 }
 
 function borderValue(step: 'hairline' | 'solid' | 'thick', current: NonNullable<SiteTheme['border']>, theme: SiteTheme): string {
