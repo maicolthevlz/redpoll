@@ -1,0 +1,61 @@
+/* Apariencia del shell: banner, cabecera, navegación derivada, main y pie.
+ *
+ * Estas reglas vivían en `site-document-renderer.scss`, donde **no se aplicaban
+ * nunca**: la encapsulación emulada de Angular sella cada selector con el
+ * atributo del componente que declara la hoja, y este marcado lo emite
+ * `page-renderer`, no aquel. El resultado era un shell sin estilo —cabecera sin
+ * disposición, `main` sin ancho máximo y la navegación con viñetas y enlaces en
+ * azul de navegador— que sólo se notaba al mirar un sitio real.
+ *
+ * Todo valor concreto sigue viniendo de los tokens del tema; aquí sólo se
+ * declara cómo se usan. */
+
+.site-banner {
+  background: var(--site-surface-overlay, var(--site-primary));
+  color: var(--site-on-primary);
+  font-size: var(--site-text-sm);
+  padding: var(--site-space-xs) var(--site-space-md);
+  text-align: center;
+}
+
+.site-header {
+  align-items: center;
+  background: var(--site-surface-base, transparent);
+  border-bottom: var(--site-border-hairline);
+  box-shadow: var(--site-shadow-none);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--site-space-sm);
+  justify-content: space-between;
+  padding: var(--site-space-sm) var(--site-space-lg);
+}
+
+/* La navegación derivada es una lista por semántica, no por aspecto. */
+.site-nav ul { display: flex; flex-wrap: wrap; gap: var(--site-space-md); list-style: none; margin: 0; padding: 0; }
+.site-nav a { color: inherit; font-size: var(--site-text-sm); text-decoration: none; }
+.site-nav a:hover { text-decoration: underline; }
+.site-nav a[aria-current='page'] { font-weight: var(--site-weight-bold); }
+
+.site-main {
+  margin-inline: auto;
+  max-width: min(100%, var(--site-container-width, 76rem));
+  width: 100%;
+}
+
+.site-footer {
+  background: var(--site-surface-base, transparent);
+  border-top: var(--site-border-hairline);
+  padding: var(--site-space-lg);
+}
+
+/* ── Intención responsive ─────────────────────────────────────────────────────
+ *
+ * El ancho lo decide el contenedor del renderer, que marca `.site-root.mobile`.
+ * Como ese elemento pertenece a otro componente, se consulta con
+ * `:host-context`: es la única forma de leer un ancestro sin romper la
+ * encapsulación ni duplicar la clase en este marcado.
+ */
+:host-context(.site-root.mobile) {
+  .site-header { align-items: flex-start; flex-direction: column; }
+  .site-nav ul { gap: var(--site-space-sm); }
+}

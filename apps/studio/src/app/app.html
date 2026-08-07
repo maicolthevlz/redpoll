@@ -1,0 +1,25 @@
+<header class="app-header">
+  <a class="brand" routerLink="/" aria-label="Ir al inicio de REDPOLL">
+    <span class="brand-mark" aria-hidden="true"><i></i><b></b></span>
+    <span class="brand-name">REDPOLL</span>
+  </a>
+  <nav class="desktop-navigation" aria-label="Navegación principal">
+    <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="active" ariaCurrentWhenActive="page">Inicio</a>
+    <a routerLink="/templates" routerLinkActive="active" ariaCurrentWhenActive="page">Plantillas</a>
+    <a routerLink="/sites" routerLinkActive="active" ariaCurrentWhenActive="page">Sitios</a>
+  </nav>
+  <a class="header-action" routerLink="/templates">Crear sitio <span aria-hidden="true">+</span></a>
+</header>
+<main><router-outlet /></main>
+
+<nav class="mobile-navigation" aria-label="Navegación principal móvil">
+  <a routerLink="/" [routerLinkActiveOptions]="{ exact: true }" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <span aria-hidden="true">⌂</span>Inicio
+  </a>
+  <a routerLink="/templates" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <span aria-hidden="true">▦</span>Plantillas
+  </a>
+  <a routerLink="/sites" routerLinkActive="active" ariaCurrentWhenActive="page">
+    <span aria-hidden="true">□</span>Sitios
+  </a>
+</nav>

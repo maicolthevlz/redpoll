@@ -1,0 +1,32 @@
+<!-- El banner es contenido tangencial al principal: <aside>, no <div>. -->
+@if (banner(); as node) {
+  <aside class="site-banner" [attr.data-node-id]="mode() === 'editor' ? node.id : null">
+    <app-node-renderer [node]="node" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="2" />
+  </aside>
+}
+
+@if (header(); as node) {
+  <header class="site-header" [attr.data-node-id]="mode() === 'editor' ? node.id : null">
+    <app-node-renderer [node]="node" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="2" />
+    @if (showDerivedNavigation()) {
+      <nav class="site-nav" aria-label="Navegación principal">
+        <ul>@for (item of navigation(); track item.id) {
+          <li><a [attr.href]="item.slug" [attr.aria-current]="item.id === page().id ? 'page' : null">{{ item.navigation.label || item.title }}</a></li>
+        }</ul>
+      </nav>
+    }
+  </header>
+}
+
+<!-- El contenido propio de la página. El primer encabezado puede ser <h1>. -->
+<main class="site-main" [attr.data-page-id]="mode() === 'editor' ? page().id : null">
+  @for (section of page().sections; track section.id) {
+    <app-node-renderer [node]="section" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="1" />
+  }
+</main>
+
+@if (footer(); as node) {
+  <footer class="site-footer" [attr.data-node-id]="mode() === 'editor' ? node.id : null">
+    <app-node-renderer [node]="node" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="2" />
+  </footer>
+}

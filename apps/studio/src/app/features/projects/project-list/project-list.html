@@ -1,0 +1,272 @@
+@switch (viewMode()) {
+  @case ('home') {
+    <div class="page-shell home-page">
+      <section class="home-hero">
+        <div class="hero-copy">
+          <span class="eyebrow"><i></i> Constructor visual de sitios</span>
+          <h1>Tu idea merece un sitio que se sienta <em>terminado.</em></h1>
+          <p>Elige una plantilla, cambia el contenido y hazla tuya. REDPOLL mantiene cada decisión visual clara desde el primer minuto.</p>
+          <div class="hero-actions">
+            <button class="primary-button" type="button" (click)="openForm()">Crear sitio <span aria-hidden="true">→</span></button>
+            <a class="text-action" routerLink="/templates">Explorar plantillas</a>
+          </div>
+          <div class="hero-confidence" aria-label="Beneficios">
+            <span><i>✓</i> Sin código</span><span><i>✓</i> Cambios visuales</span><span><i>✓</i> Siempre editable</span>
+          </div>
+        </div>
+
+        <div class="hero-showcase"
+          [style.--showcase-primary]="featuredTemplate.theme.primary"
+          [style.--showcase-secondary]="featuredTemplate.theme.secondary"
+          [style.--showcase-bg]="featuredTemplate.theme.background"
+          [style.--showcase-text]="featuredTemplate.theme.text">
+          <div class="showcase-topbar"><span></span><span></span><span></span><small>nimbo.redpoll.site</small></div>
+          <article>
+            <nav><strong>{{ featuredTemplate.name }}</strong><i></i><i></i><button>Solicitar demo</button></nav>
+            <section>
+              <small>{{ heroContent(featuredTemplate, 0) }}</small>
+              <h2>{{ heroContent(featuredTemplate, 1) }}</h2>
+              <p>{{ heroContent(featuredTemplate, 2) }}</p>
+              <button>{{ heroContent(featuredTemplate, 3).split('·')[0] }}</button>
+            </section>
+            <div class="showcase-metrics"><span><b>12h</b> recuperadas</span><span><b>38%</b> más foco</span><span><b>1</b> espacio claro</span></div>
+          </article>
+          <i class="showcase-glow"></i>
+        </div>
+      </section>
+
+      <section class="content-section recent-section">
+        <div class="section-heading">
+          <div><span class="eyebrow">Tu espacio</span><h2>Continúa donde lo dejaste</h2></div>
+          @if (workspace.sites().length > 0) { <a routerLink="/sites">Ver todos <span aria-hidden="true">→</span></a> }
+        </div>
+        @if (recentSites().length === 0) {
+          <button class="empty-state" type="button" (click)="openForm()">
+            <span class="empty-visual"><i></i><b>+</b></span>
+            <strong>Tu primer sitio empieza aquí</strong>
+            <span>Elige una plantilla y abre un espacio listo para personalizar.</span>
+            <em>Crear mi primer sitio</em>
+          </button>
+        } @else {
+          <div class="site-grid">
+            @for (site of recentSites(); track site.id) {
+              <a class="site-card" [routerLink]="['/editor', site.id]">
+                <div class="site-visual" [style.--site-primary]="site.theme.primary" [style.--site-bg]="site.theme.background" [style.--site-text]="site.theme.text">
+                  <span class="visual-nav"></span><strong>{{ site.name }}</strong><i></i><b></b>
+                </div>
+                <div class="site-details">
+                  <span class="state"><i></i>{{ siteState() }}</span>
+                  <h3>{{ site.name }}</h3>
+                  <p>{{ siteTemplate(site).category }} · {{ site.pages[0]?.sections?.length ?? 0 }} secciones</p>
+                  <small>{{ formattedDate(site.updatedAt) }}</small>
+                </div>
+                <span class="open-arrow" aria-hidden="true">↗</span>
+              </a>
+            }
+          </div>
+        }
+      </section>
+
+      <section class="content-section featured-section">
+        <div class="section-heading">
+          <div><span class="eyebrow">Puntos de partida</span><h2>Una dirección visual para cada idea</h2></div>
+          <a routerLink="/templates">Todas las plantillas <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="template-grid">
+          @for (template of templates; track template.id) {
+            <app-template-card [template]="template" (previewed)="openPreview(template.id)" (chosen)="openForm(template.id)" />
+          }
+        </div>
+      </section>
+    </div>
+  }
+
+  @case ('templates') {
+    <div class="page-shell gallery-page">
+      <header class="page-heading">
+        <span class="eyebrow"><i></i> Biblioteca de plantillas</span>
+        <h1>Treinta y seis sitios completos, listos para hacerlos tuyos.</h1>
+        <p>Cada plantilla es un sitio multipágina real con su contenido escrito: se abre en el editor, se cambia y se publica. Lo que ves en la vista previa es exactamente lo que vas a recibir.</p>
+      </header>
+
+      <section class="library-controls" aria-label="Buscar y filtrar plantillas">
+        <div class="library-search">
+          <label class="visually-hidden" for="library-search-input">Buscar plantillas</label>
+          <input id="library-search-input" type="search" placeholder="Buscar por nombre, sector o característica…"
+            [value]="search()" (input)="updateSearch($any($event.target).value)" />
+        </div>
+
+        <div class="library-sort">
+          <label class="visually-hidden" for="library-sort-select">Ordenar plantillas</label>
+          <select id="library-sort-select" [value]="librarySort()" (change)="selectSort($any($event.target).value)">
+            @for (option of sorts; track option.id) { <option [value]="option.id">{{ option.label }}</option> }
+          </select>
+        </div>
+      </section>
+
+      <nav class="library-categories" aria-label="Filtrar por categoría">
+        <button type="button" [class.active]="libraryCategory() === 'todas'" [attr.aria-pressed]="libraryCategory() === 'todas'" (click)="selectLibraryCategory('todas')">
+          Todas <small>{{ library.length }}</small>
+        </button>
+        @for (category of libraryCategories; track category) {
+          <button type="button" [class.active]="libraryCategory() === category" [attr.aria-pressed]="libraryCategory() === category" (click)="selectLibraryCategory(category)">
+            {{ categoryLabels[category] }} <small>{{ countByCategory().get(category) ?? 0 }}</small>
+          </button>
+        }
+      </nav>
+
+      <div class="library-tags">
+        <div class="tag-group" role="group" aria-label="Filtrar por estilo">
+          <span>Estilo</span>
+          @for (tag of styleTags; track tag) {
+            <button type="button" [class.active]="libraryStyle() === tag" [attr.aria-pressed]="libraryStyle() === tag" (click)="toggleStyle(tag)">{{ tag }}</button>
+          }
+        </div>
+        <div class="tag-group" role="group" aria-label="Filtrar por interacción">
+          <span>Interacción</span>
+          @for (tag of interactionTags; track tag) {
+            <button type="button" [class.active]="libraryInteraction() === tag" [attr.aria-pressed]="libraryInteraction() === tag" (click)="toggleInteraction(tag)">{{ tag }}</button>
+          }
+        </div>
+      </div>
+
+      <section class="template-results" aria-live="polite">
+        <div class="results-heading">
+          <div>
+            <h2>{{ resultsTitle() }}</h2>
+            <p>{{ libraryResults().length }} {{ libraryResults().length === 1 ? 'plantilla' : 'plantillas' }}</p>
+          </div>
+          <span>La vista previa dibuja el sitio real, página a página.</span>
+        </div>
+
+        @if (libraryResults().length > 0) {
+          <div class="library-grid">
+            @for (manifest of libraryResults(); track manifest.id) {
+              <article class="library-card" [class.featured]="manifest.featured">
+                <div class="library-visual" [attr.data-mode]="manifest.colorMode">
+                  <span class="library-badges">
+                    @if (manifest.isNew) { <b class="is-new">Nueva</b> }
+                    @if (manifest.featured) { <b class="is-featured">Destacada</b> }
+                  </span>
+                  <strong>{{ manifest.name }}</strong>
+                  <small>{{ categoryLabels[manifest.category] }}</small>
+                </div>
+
+                <div class="library-body">
+                  <h3>{{ manifest.name }}</h3>
+                  <p>{{ manifest.shortDescription }}</p>
+
+                  <dl class="library-facts">
+                    <div><dt>Páginas</dt><dd>{{ pagesOf(manifest) }}</dd></div>
+                    <div><dt>Nivel</dt><dd>{{ complexityLabel(manifest) }}</dd></div>
+                    <div><dt>Interacción</dt><dd>{{ interactionLabel(manifest) }}</dd></div>
+                  </dl>
+
+                  <ul class="library-pages" aria-label="Páginas incluidas">
+                    @for (page of manifest.pages; track page.slug) { <li>{{ page.title }}</li> }
+                  </ul>
+
+                  <ul class="library-tags-list" aria-label="Características">
+                    @for (tag of manifest.styleTags; track tag) { <li>{{ tag }}</li> }
+                    @for (tag of manifest.interactionTags; track tag) { <li class="interaction">{{ tag }}</li> }
+                  </ul>
+                </div>
+
+                <footer class="library-actions">
+                  <button type="button" class="ghost-button" (click)="openLibraryPreview(manifest)">Ver plantilla</button>
+                  <button type="button" class="primary-button" (click)="chooseManifest(manifest)">Usar esta</button>
+                </footer>
+              </article>
+            }
+          </div>
+        } @else {
+          <div class="no-results">
+            <span aria-hidden="true">◌</span>
+            <h3>Ninguna plantilla encaja con esa combinación</h3>
+            <p>Prueba a quitar alguno de los filtros o a buscar por sector: «restaurante», «portafolio», «suscripción».</p>
+            <button type="button" (click)="clearLibraryFilters()">Quitar todos los filtros</button>
+          </div>
+        }
+      </section>
+    </div>
+  }
+
+  @case ('sites') {
+    <div class="page-shell sites-page">
+      <header class="page-heading sites-heading">
+        <div><span class="eyebrow"><i></i> Tus sitios</span><h1>Todo lo que estás creando, en un lugar.</h1><p>Abre cualquier sitio para continuar editando. Los cambios se guardan en este navegador.</p></div>
+        <button class="primary-button" type="button" (click)="openForm()">Crear sitio <span aria-hidden="true">+</span></button>
+      </header>
+
+      @if (workspace.sites().length === 0) {
+        <button class="empty-state large" type="button" (click)="openForm()">
+          <span class="empty-visual"><i></i><b>+</b></span>
+          <strong>Aún no tienes sitios</strong>
+          <span>Empieza con una plantilla pensada para tu tipo de proyecto.</span>
+          <em>Elegir una plantilla</em>
+        </button>
+      } @else {
+        <section class="all-sites">
+          <div class="list-heading"><h2>{{ workspace.sites().length }} {{ workspace.sites().length === 1 ? 'sitio' : 'sitios' }}</h2><span>Ordenados por última modificación</span></div>
+          <div class="site-grid">
+            @for (site of workspace.sites(); track site.id) {
+              <a class="site-card" [routerLink]="['/editor', site.id]">
+                <div class="site-visual" [style.--site-primary]="site.theme.primary" [style.--site-bg]="site.theme.background" [style.--site-text]="site.theme.text">
+                  <span class="visual-nav"></span><strong>{{ site.name }}</strong><i></i><b></b>
+                </div>
+                <div class="site-details">
+                  <span class="state"><i></i>{{ siteState() }}</span>
+                  <h3>{{ site.name }}</h3>
+                  <p>{{ siteTemplate(site).category }} · {{ blockCount(site) }} elementos</p>
+                  <small>{{ formattedDate(site.updatedAt) }}</small>
+                </div>
+                <span class="open-arrow" aria-hidden="true">↗</span>
+              </a>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+}
+
+@if (formOpen()) {
+  <div class="modal-backdrop" (click)="closeForm()">
+    <form class="create-panel" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (submit)="$event.preventDefault(); createSite()" (click)="$event.stopPropagation()" aria-labelledby="create-title">
+      <button class="close-button" type="button" aria-label="Cerrar creación de sitio" (click)="closeForm()">×</button>
+      <span class="step-label">Un paso para empezar</span>
+      <h2 id="create-title">Crea tu nuevo sitio</h2>
+      <p class="form-intro">Ponle un nombre y confirma el punto de partida. Podrás cambiar todo dentro del editor.</p>
+
+      <label for="site-name">Nombre del sitio</label>
+      <input id="site-name" [formControl]="name" maxlength="60" placeholder="Ej. Casa Jacaranda" autocomplete="off">
+      @if (name.touched && name.invalid) { <small class="field-error" role="alert">Escribe un nombre para continuar.</small> }
+
+      <div class="template-field-heading"><label>Plantilla seleccionada</label><span>{{ selectedTemplate().style }}</span></div>
+      <div class="selected-template" [style.--selected-primary]="selectedTemplate().theme.primary" [style.--selected-bg]="selectedTemplate().theme.background">
+        <span><i></i><b></b></span>
+        <div><strong>{{ selectedTemplate().name }}</strong><small>{{ selectedTemplate().category }}</small></div>
+        <em>Lista para editar</em>
+      </div>
+
+      <div class="template-picker" role="radiogroup" aria-label="Plantilla inicial">
+        @for (template of templates; track template.id) {
+          <button type="button" role="radio" [attr.aria-checked]="selectedTemplateId() === template.id" [class.selected]="selectedTemplateId() === template.id" (click)="selectTemplate(template.id)" [style.--picker-color]="template.theme.primary">
+            <span></span><b>{{ template.name }}</b><small>{{ template.categoryId === 'restaurant' ? 'Restaurante' : template.categoryId === 'creative-studio' ? 'Estudio' : template.category }}</small>
+          </button>
+        }
+      </div>
+
+      <p class="local-note"><span aria-hidden="true">✓</span> Se guardará automáticamente en este navegador y podrás seguir editándolo cuando quieras.</p>
+      <button class="primary-button full" type="submit">Crear y abrir editor <span aria-hidden="true">→</span></button>
+    </form>
+  </div>
+}
+
+@if (previewTemplate(); as template) {
+  <app-template-preview [template]="template" (closed)="closePreview()" (chosen)="choosePreview($event)" />
+}
+
+@if (previewManifest(); as manifest) {
+  <app-template-library-preview [manifest]="manifest" (closed)="closeLibraryPreview()" (chosen)="chooseManifest($event)" />
+}

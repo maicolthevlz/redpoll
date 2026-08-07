@@ -1,0 +1,140 @@
+:host { display: block; }
+
+.carousel { position: relative; }
+
+/* La pista es un desplazamiento nativo con anclaje: el dedo, la rueda y las
+ * flechas del teclado funcionan sin que escribamos nada. `scrollbar-width:none`
+ * la oculta sin quitarla, de modo que quien navegue con teclado siga pudiendo. */
+.carousel-track {
+  display: grid;
+  gap: clamp(.8rem, 2cqi, 1.5rem);
+  grid-auto-columns: calc((100% - (var(--carousel-slides, 3) - 1) * clamp(.8rem, 2cqi, 1.5rem)) / var(--carousel-slides, 3));
+  grid-auto-flow: column;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.carousel-track:focus-visible { outline: 2px solid var(--site-primary, #5e5ce6); outline-offset: 4px; }
+.carousel-track::-webkit-scrollbar { display: none; }
+.carousel-track > * { scroll-snap-align: start; }
+
+.carousel[data-slides='1'] { --carousel-slides: 1; }
+.carousel[data-slides='2'] { --carousel-slides: 2; }
+.carousel[data-slides='3'] { --carousel-slides: 3; }
+.carousel[data-slides='4'] { --carousel-slides: 4; }
+
+.carousel-arrow {
+  align-items: center;
+  background: color-mix(in srgb, var(--site-bg, #fff) 92%, transparent);
+  border: 1px solid color-mix(in srgb, var(--site-text, #000) 14%, transparent);
+  border-radius: 50%;
+  color: var(--site-text, #000);
+  cursor: pointer;
+  display: flex;
+  font-size: 1.4rem;
+  height: 44px;
+  justify-content: center;
+  line-height: 1;
+  position: absolute;
+  top: calc(50% - 22px);
+  width: 44px;
+  z-index: 2;
+}
+.carousel-arrow.prev { left: -6px; }
+.carousel-arrow.next { right: -6px; }
+.carousel-arrow:disabled { opacity: .3; }
+.carousel-arrow:focus-visible { outline: 2px solid var(--site-primary, #5e5ce6); outline-offset: 2px; }
+
+.carousel-dots { display: flex; gap: .4rem; justify-content: center; margin-top: .9rem; }
+.carousel-dots button {
+  background: color-mix(in srgb, var(--site-text, #000) 22%, transparent);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  height: 8px;
+  padding: 0;
+  transition: width .18s ease, background .18s ease;
+  width: 8px;
+}
+.carousel-dots button.active { background: var(--site-primary, #5e5ce6); width: 22px; }
+.carousel-dots button:focus-visible { outline: 2px solid var(--site-primary, #5e5ce6); outline-offset: 3px; }
+
+/* El estado se anuncia pero no se dibuja: quien ve el carrusel ya lo sabe por
+ * los puntos, y quien no lo ve necesita oírlo. */
+.carousel-status {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* En móvil manda una pieza por pantalla y las flechas estorban: el gesto es el
+ * deslizamiento, que ya funciona. */
+@media (max-width: 600px) {
+  .carousel { --carousel-slides: 1; }
+  .carousel[data-slides='2'],
+  .carousel[data-slides='3'],
+  .carousel[data-slides='4'] { --carousel-slides: 1; }
+  .carousel-arrow { display: none; }
+}
+@media (min-width: 601px) and (max-width: 1024px) {
+  .carousel[data-slides='3'],
+  .carousel[data-slides='4'] { --carousel-slides: 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel-dots button { transition: none; }
+}
+
+.carousel-lightbox {
+  align-items: center;
+  background: color-mix(in srgb, var(--site-text, #000) 72%, transparent);
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  padding: clamp(1rem, 3vw, 3rem);
+  position: fixed;
+  z-index: 70;
+}
+.carousel-lightbox-panel {
+  background: var(--site-background, #fff);
+  border-radius: var(--site-radius-lg, 1rem);
+  box-shadow: var(--site-shadow-strong, 0 24px 60px color-mix(in srgb, #000 26%, transparent));
+  display: grid;
+  gap: 1rem;
+  max-height: min(88vh, 54rem);
+  overflow: auto;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  width: min(56rem, 100%);
+}
+.carousel-lightbox-close {
+  align-self: start;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  min-height: 44px;
+  min-width: 44px;
+  justify-self: end;
+}
+.carousel-lightbox-media { min-width: 0; }
+.carousel-lightbox-caption { margin: 0; }
+.carousel-lightbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  justify-content: space-between;
+}
+.carousel-lightbox-actions button {
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--site-text, #000) 18%, transparent);
+  border-radius: 999px;
+  cursor: pointer;
+  font: inherit;
+  min-height: 44px;
+  padding: .75rem 1rem;
+}

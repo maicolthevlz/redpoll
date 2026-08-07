@@ -1,0 +1,65 @@
+<div class="media-backdrop" role="presentation" (click)="closeFromBackdrop($event)">
+  <section class="media-dialog" role="dialog" aria-modal="true" aria-labelledby="media-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()">
+    <header>
+      <div><small>REDPOLL</small><h2 id="media-title">Biblioteca de medios</h2></div>
+      <button class="icon-button" type="button" aria-label="Cerrar biblioteca" (click)="closed.emit()">×</button>
+    </header>
+
+    <nav class="media-tabs" aria-label="Fuentes de imagen">
+      <button type="button" [class.active]="activeTab() === 'mine'" (click)="selectTab('mine')">Mis imágenes</button>
+      <button type="button" [class.active]="activeTab() === 'upload'" (click)="selectTab('upload')">Subir</button>
+      <button type="button" [class.active]="activeTab() === 'url'" (click)="selectTab('url')">Por URL</button>
+    </nav>
+
+    @if (error()) { <div class="media-error" role="alert"><strong>No se pudo añadir la imagen</strong><span>{{ error() }}</span></div> }
+
+    <div class="media-body">
+      @if (activeTab() === 'mine') {
+        @if (loading()) {
+          <div class="media-state" aria-live="polite"><span class="spinner"></span><strong>Cargando tus imágenes…</strong></div>
+        } @else if (assets().length === 0) {
+          <div class="media-state empty-library"><span aria-hidden="true">▧</span><strong>Tu biblioteca está vacía</strong><p>Sube una imagen de hasta 5 MB o impórtala desde una URL.</p><button type="button" (click)="selectTab('upload')">Subir primera imagen</button></div>
+        } @else {
+          <label class="media-search">
+            <span>Buscar</span>
+            <input type="search" [value]="query()" (input)="query.set($any($event.target).value)" placeholder="Busca por su descripción" aria-label="Buscar en la biblioteca">
+          </label>
+          @if (visibleAssets().length === 0) {
+            <div class="media-state" role="status"><span aria-hidden="true">▧</span><strong>Ninguna imagen coincide con «{{ query() }}»</strong><p>Prueba con otra palabra de su descripción.</p></div>
+          }
+          <div class="media-grid" [attr.aria-label]="mode() === 'multiple' ? 'Selecciona varias imágenes' : 'Selecciona una imagen'">
+            @for (asset of visibleAssets(); track asset.id) {
+              <button class="media-card" type="button" [class.selected]="selectedIds().has(asset.id)" [attr.aria-pressed]="selectedIds().has(asset.id)" (click)="toggle(asset)">
+                <img [src]="asset.thumbUrl" [attr.width]="asset.width" [attr.height]="asset.height" [alt]="asset.alt" loading="lazy">
+                <span class="selection-mark" aria-hidden="true">{{ selectedIds().has(asset.id) ? '✓' : '' }}</span>
+                <span class="asset-meta"><strong>{{ asset.alt || 'Imagen sin nombre' }}</strong><small>{{ asset.width }} × {{ asset.height }}@if (usesOf(asset.id); as usos) { · en uso ({{ usos }}) }</small></span>
+                <span class="remove-media" role="button" tabindex="0" aria-label="Eliminar imagen" (click)="removeAsset(asset, $event)" (keydown.enter)="removeAsset(asset, $event)">×</span>
+              </button>
+            }
+          </div>
+        }
+      }
+
+      @if (activeTab() === 'upload') {
+        <label class="upload-zone" [class.dragging]="dragging()" (dragenter)="allowDrop($event)" (dragover)="allowDrop($event)" (dragleave)="leaveDrop($event)" (drop)="dropFiles($event)">
+          <input type="file" accept=".jpg,.jpeg,.png,.webp,.svg,.gif,image/jpeg,image/png,image/webp,image/svg+xml,image/gif" [multiple]="mode() === 'multiple'" (change)="uploadFromInput($event)">
+          <span aria-hidden="true">⇧</span><strong>{{ processing() ? 'Procesando imagen…' : 'Arrastra imágenes aquí' }}</strong><p>o toca para buscarlas en tu dispositivo</p><small>JPG, PNG, WebP, SVG o GIF · máximo 5 MB por archivo</small>
+        </label>
+      }
+
+      @if (activeTab() === 'url') {
+        <div class="url-panel">
+          <span aria-hidden="true">↗</span><h3>Importar una imagen pública</h3><p>La descargaremos y guardaremos en este navegador para que siga disponible al recargar.</p>
+          <label>URL directa de la imagen<input #urlInput type="url" inputmode="url" placeholder="https://ejemplo.com/imagen.jpg" (keydown.enter)="importUrl(urlInput)"></label>
+          <button type="button" [disabled]="processing()" (click)="importUrl(urlInput)">{{ processing() ? 'Importando…' : 'Importar imagen' }}</button>
+          <small>El servidor de origen debe permitir la descarga mediante CORS.</small>
+        </div>
+      }
+    </div>
+
+    <footer>
+      <span>{{ selectedIds().size }} {{ selectedIds().size === 1 ? 'imagen seleccionada' : 'imágenes seleccionadas' }}</span>
+      <div><button class="secondary" type="button" (click)="closed.emit()">Cancelar</button><button class="primary" type="button" [disabled]="selectedIds().size === 0" (click)="confirm()">{{ mode() === 'multiple' ? 'Usar en galería' : 'Usar imagen' }}</button></div>
+    </footer>
+  </section>
+</div>

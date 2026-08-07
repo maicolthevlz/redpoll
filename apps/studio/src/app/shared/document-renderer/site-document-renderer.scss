@@ -1,0 +1,24 @@
+/* Apariencia base del sitio renderizado. Todo valor concreto proviene de los
+ * tokens del tema; aquí sólo se declara cómo se usan. */
+:host { display:block; }
+
+.site-root {
+  background:var(--site-surface-canvas, var(--site-background));
+  color:var(--site-text);
+  container-type:inline-size;
+  font-family:var(--site-font-body);
+}
+
+/* El shell (`.site-banner`, `.site-header`, `.site-nav`, `.site-main`,
+ * `.site-footer`) lo dibuja `page-renderer`, y la tipografía del contenido la
+ * emite `node-renderer`: sus estilos viven en las hojas de esos componentes.
+ * Declararlos aquí no tenía efecto —la encapsulación emulada sella cada
+ * selector con el atributo del componente que declara la hoja— y hacía creer
+ * que el sitio estaba vestido cuando salía con los valores del navegador. */
+
+/* ── Intención responsive ─────────────────────────────────────────────────────
+ *
+ * El layout no se encoge: cambia de composición. Cada nodo declara qué hace en
+ * móvil (`data-mobile`), y el ancho decide cuántas columnas tiene una rejilla.
+ */
+.site-root.mobile { --site-space-lg: var(--site-space-md); }

@@ -1,0 +1,36 @@
+[
+  {
+    "pack": "fuego-y-sal",
+    "slot": "hero-food",
+    "master": "hero-food.png",
+    "masterBytes": 2568145,
+    "width": 1536,
+    "height": 1024,
+    "variants": [
+      {
+        "file": "hero-food-320.webp",
+        "width": 320,
+        "height": 213,
+        "bytes": 20156
+      },
+      {
+        "file": "hero-food-640.webp",
+        "width": 640,
+        "height": 427,
+        "bytes": 65594
+      },
+      {
+        "file": "hero-food-1024.webp",
+        "width": 1024,
+        "height": 683,
+        "bytes": 139760
+      },
+      {
+        "file": "hero-food-1536.webp",
+        "width": 1536,
+        "height": 1024,
+        "bytes": 269984
+      }
+    ]
+  }
+]

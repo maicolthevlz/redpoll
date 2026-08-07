@@ -1,0 +1,50 @@
+@if (caption()) {
+  <!-- Con pie de foto, `figure` y `figcaption`: un texto suelto debajo no queda
+       asociado a la imagen para quien no la ve. -->
+  <figure class="media-figure">
+    <ng-container *ngTemplateOutlet="frame" />
+    <figcaption>{{ caption() }}</figcaption>
+  </figure>
+} @else {
+  <ng-container *ngTemplateOutlet="frame" />
+}
+
+<ng-template #frame>
+  <div
+    class="media-frame"
+    [class.shadow-soft]="shadow() === 'soft'"
+    [class.shadow-strong]="shadow() === 'strong'"
+    [class.is-empty]="!assetId() || failed()"
+    [style.aspect-ratio]="frameRatio()"
+    [style.border-radius.px]="radius()"
+    [style.max-width]="maxWidthPx()"
+    [style.height]="heightPx()"
+    [style.opacity]="frameOpacity()"
+  >
+    @if (asset(); as media) {
+      <img
+        [src]="media.url"
+        [attr.srcset]="media.srcSet"
+        sizes="(max-width: 600px) 100vw, (max-width: 1100px) 85vw, 960px"
+        [attr.width]="media.width"
+        [attr.height]="media.height"
+        [attr.alt]="altAttribute()"
+        [attr.role]="decorative() ? 'presentation' : null"
+        [attr.loading]="priority() ? 'eager' : 'lazy'"
+        [attr.fetchpriority]="priority() ? 'high' : 'auto'"
+        decoding="async"
+        [style.object-fit]="fit()"
+        [style.object-position]="objectPosition()"
+      >
+    } @else if (editable()) {
+      <button class="media-empty" type="button" (click)="$event.stopPropagation(); choose.emit()">
+        <span aria-hidden="true">▧</span>
+        <strong>{{ failed() ? 'La imagen ya no está disponible' : 'Toca para elegir una imagen' }}</strong>
+        @if (failed()) { <small>Elige otra desde tu biblioteca.</small> }
+      </button>
+    } @else {
+      <!-- En vista previa un hueco no le explica nada al visitante: se calla. -->
+      <span class="media-placeholder" aria-hidden="true"></span>
+    }
+  </div>
+</ng-template>

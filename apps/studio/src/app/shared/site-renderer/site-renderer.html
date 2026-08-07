@@ -1,0 +1,33 @@
+<article class="preview-device site-render"
+  [class.desktop]="device() === 'desktop'" [class.tablet]="device() === 'tablet'" [class.mobile]="device() === 'mobile'"
+  [style.--site-primary]="theme().primary" [style.--site-secondary]="theme().secondary" [style.--site-bg]="theme().background" [style.--site-text]="theme().text" [style.--site-radius.px]="theme().radius"
+  [style.font-family]="fonts()" [attr.data-shadow]="theme().shadow" [attr.data-spacing]="theme().spacing" [attr.data-buttons]="theme().buttonStyle" [attr.data-template]="templateId()">
+  <div class="site-page">
+    @if (shell().header; as header) {
+      <section class="site-section" [attr.data-section]="header.type" [attr.data-variant]="header.variant || null">
+        <div class="section-blocks">
+          @for (block of header.blocks; track block.id) { <app-site-block [block]="block" [priority]="true" /> }
+        </div>
+      </section>
+    }
+    @for (section of sections(); track section.id; let sectionIndex = $index) {
+      <section class="site-section" [attr.data-section]="section.type" [attr.data-variant]="section.variant || null">
+        @for (decor of decorOf(section); track decor.slot) {
+          <div class="site-decor" [attr.data-slot]="decor.slot" [attr.data-kind]="decor.kind" [attr.data-intensity]="decor.intensity" aria-hidden="true"></div>
+        }
+        <div class="section-blocks">
+          @for (block of section.blocks; track block.id) {
+            <app-site-block [block]="block" [priority]="isPriority(sectionIndex)" />
+          }
+        </div>
+      </section>
+    }
+    @if (shell().footer; as footer) {
+      <section class="site-section" [attr.data-section]="footer.type" [attr.data-variant]="footer.variant || null">
+        <div class="section-blocks">
+          @for (block of footer.blocks; track block.id) { <app-site-block [block]="block" [priority]="false" /> }
+        </div>
+      </section>
+    }
+  </div>
+</article>

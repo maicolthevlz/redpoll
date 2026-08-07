@@ -1,0 +1,6 @@
+<div class="site-root" [class.mobile]="device() === 'mobile'" [class.tablet]="device() === 'tablet'" [class.desktop]="device() === 'desktop'"
+  [attr.data-mode]="mode()" [attr.data-template]="document().templateId" [attr.lang]="document().settings.locale" [style]="themeVars()">
+  @if (page(); as current) {
+    <app-page-renderer [document]="document()" [page]="current" [mode]="mode()" />
+  }
+</div>

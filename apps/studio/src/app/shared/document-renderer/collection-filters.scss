@@ -1,0 +1,100 @@
+.collection-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  margin-block-end: 2rem;
+}
+
+.filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+
+  button {
+    // 44 px de alto real: el filtro se usa con el pulgar antes que con el ratón.
+    min-block-size: 2.75rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding-inline: 1.1rem;
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9375rem;
+    cursor: pointer;
+    transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+
+    &:hover:not(:disabled) { border-color: color-mix(in srgb, currentColor 45%, transparent); }
+
+    &.active {
+      background: var(--site-accent, currentColor);
+      border-color: transparent;
+      color: var(--site-accent-contrast, #fff);
+    }
+
+    // Una categoría vacía se enseña apagada en vez de desaparecer: que el
+    // sitio pierda y recupere botones al escribir desorienta más que ayuda.
+    &:disabled { opacity: 0.42; cursor: not-allowed; }
+  }
+}
+
+.filter-count {
+  font-size: 0.8125rem;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.filter-search {
+  position: relative;
+
+  input {
+    min-block-size: 2.75rem;
+    inline-size: min(100%, 18rem);
+    padding-inline: 1rem;
+    border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.9375rem;
+  }
+}
+
+// La etiqueta la necesita quien navega a ciegas; quien mira ya lee el
+// marcador de posición, así que no ocupa sitio dos veces.
+.filter-search-label {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.collection-filters[data-mode='tabs'] .filter-options {
+  gap: 0;
+  border-block-end: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+
+  button {
+    border: 0;
+    border-radius: 0;
+    border-block-end: 2px solid transparent;
+    margin-block-end: -1px;
+
+    &.active {
+      background: transparent;
+      color: var(--site-accent, currentColor);
+      border-block-end-color: var(--site-accent, currentColor);
+    }
+  }
+}
+
+.collection-empty {
+  padding: 2.5rem 1rem;
+  text-align: center;
+  opacity: 0.72;
+}

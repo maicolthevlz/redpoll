@@ -1,0 +1,551 @@
+@if (site(); as currentSite) {
+  <section class="editor-shell" [class.preview-mode]="previewOpen()" [class.drag-active]="dragActive()" [class.drag-section]="dragActive() && dragKind() === 'section'" [class.drag-block]="dragActive() && dragKind() === 'block'" [class.drop-blocked]="dropBlocked()" [class.sheet-half]="sheetState() === 'half'" [class.sheet-full]="sheetState() === 'full'" (pointermove)="trackPointer($event)" (touchmove)="trackTouch($event)">
+    <app-editor-top-bar
+      [siteName]="currentSite.name"
+      [saveState]="workspace.saveState()"
+      [syncState]="workspace.syncState()"
+      [previewOpen]="previewOpen()"
+      [canUndo]="workspace.canUndo()"
+      [canRedo]="workspace.canRedo()"
+      (rename)="renameSite($event)"
+      (preview)="togglePreview()"
+      (save)="saveNow()"
+      (undo)="undo()"
+      (redo)="redo()" />
+
+    @if (dragStatus()) { <div class="drag-status" role="status">{{ dragStatus() }}</div> }
+    @if (dragActive()) { <div class="drag-lift-label"><span>Moviendo</span><strong>{{ dragLabel() }}</strong></div> }
+    @if (undoNotice()) { <div class="undo-notice" role="status"><span>{{ undoNotice() }}</span><button type="button" (click)="undoFromNotice()">Deshacer</button></div> }
+
+    <div class="editor-workspace">
+      <app-editor-bottom-sheet [state]="sheetState()" [activeTab]="activeLibraryTab()" (stateChange)="sheetState.set($event)" (tabChange)="selectLibraryTab($event)">
+          @switch (activeLibraryTab()) {
+            @case ('sections') {
+              <div class="panel-intro"><strong>{{ pendingSectionIndex() === undefined ? 'Añade una sección' : 'Elige qué insertar' }}</strong><small>Toca una tarjeta para añadirla. También puedes arrastrarla con mouse o touchpad.</small></div>
+              <label class="panel-search"><span>Buscar secciones</span><input type="search" [value]="catalogQuery()" (input)="setCatalogQuery($event)" placeholder="Hero, galería, contacto…"></label>
+              <div id="section-library" class="catalog-list" cdkDropList [cdkDropListData]="visibleSectionCatalog()" [cdkDropListConnectedTo]="['sections-canvas']" [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="ignoreLibraryDrop()">
+                @for (section of visibleSectionCatalog(); track section.type) {
+                  <div class="catalog-card" cdkDrag [cdkDragStartDelay]="dragStartDelay" [attr.data-section-type]="section.type" [cdkDragData]="{ origin: 'library', kind: 'section', type: section.type }" (cdkDragStarted)="startLibraryDrag(section.name, 'section')" (cdkDragEnded)="endDrag()">
+                    <button class="drag-grip" type="button" cdkDragHandle [attr.aria-label]="'Arrastrar ' + section.name">⠿</button>
+                    <button class="catalog-copy" type="button" (click)="addSection(section.type)"><strong>{{ section.name }}</strong><small>{{ section.description }}</small></button>
+                    <button class="add-catalog" type="button" (click)="addSection(section.type)" [attr.aria-label]="'Añadir sección ' + section.name">+</button>
+                  </div>
+                }
+              </div>
+            }
+            @case ('components') {
+              <div class="panel-intro"><strong>Componentes funcionales</strong><small>Selecciona una sección y toca +. Se ocultan las estructuras avanzadas que aún no son intuitivas.</small></div>
+              <label class="panel-search"><span>Buscar componentes</span><input type="search" [value]="catalogQuery()" (input)="setCatalogQuery($event)" placeholder="Texto, imagen, botón…"></label>
+              <div id="component-library" class="component-grid" cdkDropList [cdkDropListData]="visibleBlockCatalog()" [cdkDropListConnectedTo]="blockDropListIds()" [cdkDropListSortingDisabled]="true" (cdkDropListDropped)="ignoreLibraryDrop()">
+                @for (block of visibleBlockCatalog(); track block.type) {
+                  <div class="component-card" cdkDrag [cdkDragStartDelay]="dragStartDelay" [attr.data-block-type]="block.type" [cdkDragData]="{ origin: 'library', kind: 'block', type: block.type }" (cdkDragStarted)="startLibraryDrag(block.name, 'block')" (cdkDragEnded)="endDrag()">
+                    <button class="component-drag" type="button" cdkDragHandle [attr.aria-label]="'Arrastrar ' + block.name"><span>{{ block.icon }}</span>{{ block.name }}</button>
+                    <button class="quick-add" type="button" (click)="addBlock(block.type)" [attr.aria-label]="'Añadir ' + block.name">+</button>
+                  </div>
+                }
+              </div>
+            }
+            @case ('series') {
+              <!-- Una serie no cabe en el catálogo anterior: no es un bloque,
+                   es un árbol con sus piezas dentro. Llega armada y con texto
+                   de verdad, que es lo que permite juzgarla de un vistazo. -->
+              <div class="panel-intro"><strong>Series repetibles</strong><small>Llegan con contenido de ejemplo y sus grupos para filtrar. Selecciona una sección y toca +.</small></div>
+              <div id="series-library" class="catalog-list">
+                @for (example of collectionExamples; track example.id) {
+                  <div class="catalog-card" [attr.data-example]="example.id">
+                    <button class="catalog-copy" type="button" (click)="addExampleCollection(example.id)"><strong>{{ example.name }}</strong><small>{{ example.description }}</small></button>
+                    <button class="add-catalog" type="button" (click)="addExampleCollection(example.id)" [attr.aria-label]="'Añadir ' + example.name">+</button>
+                  </div>
+                }
+              </div>
+            }
+            @case ('style') {
+              <div class="panel-intro"><strong>Hazlo tuyo</strong><small>Modo simple primero; avanzadas sólo cuando las necesitas.</small></div>
+              <div class="mobile-style-controls">
+                <div class="preset-row theme-preset-row">
+                  <span>Presets</span>
+                  @for (preset of themePresets; track preset.id) {
+                    <button type="button" [class.active]="isThemePreset(preset.id)" (click)="applyThemePreset(preset.id)">{{ preset.name }}</button>
+                  }
+                </div>
+                <div class="style-color-row">
+                  <label>Principal<input type="color" [value]="currentSite.theme.primary" (input)="setThemeColor('primary', $event)"></label>
+                  <label>Acento<input type="color" [value]="currentSite.theme.secondary" (input)="setThemeColor('secondary', $event)"></label>
+                  <label>Fondo<input type="color" [value]="currentSite.theme.background" (input)="setThemeColor('background', $event)"></label>
+                  <label>Texto<input type="color" [value]="currentSite.theme.text" (input)="setThemeColor('text', $event)"></label>
+                </div>
+                <div class="preset-row"><span>Tipografía</span>@for (font of ['Inter', 'Manrope', 'Georgia', 'Space Grotesk']; track font) { <button type="button" [class.active]="themeForm.controls.font.value === font" (click)="themeForm.controls.font.setValue($any(font)); themeForm.controls.headingFont.setValue($any(font)); themeForm.controls.bodyFont.setValue($any(font))" [style.font-family]="font">{{ font }}</button> }</div>
+                <div class="preset-row"><span>Forma</span><button type="button" (click)="themeForm.controls.radius.setValue(0); themeForm.controls.buttonStyle.setValue('square')">Recta</button><button type="button" (click)="themeForm.controls.radius.setValue(16); themeForm.controls.buttonStyle.setValue('rounded')">Suave</button><button type="button" (click)="themeForm.controls.radius.setValue(30); themeForm.controls.buttonStyle.setValue('pill')">Redonda</button></div>
+                <div class="preset-row"><span>Espacio</span><button type="button" [class.active]="themeForm.controls.spacing.value === 'compact'" (click)="themeForm.controls.spacing.setValue('compact')">Compacto</button><button type="button" [class.active]="themeForm.controls.spacing.value === 'comfortable'" (click)="themeForm.controls.spacing.setValue('comfortable')">Cómodo</button><button type="button" [class.active]="themeForm.controls.spacing.value === 'airy'" (click)="themeForm.controls.spacing.setValue('airy')">Amplio</button></div>
+                @if (advancedOptions()) {
+                  <div class="property-group advanced-theme">
+                    <h3>Opciones avanzadas</h3>
+                    <label>Tipografía de títulos
+                      <select formControlName="headingFont">
+                        <option>Inter</option><option>Manrope</option><option>Georgia</option><option>Space Grotesk</option>
+                      </select>
+                    </label>
+                    <label>Tipografía de cuerpo
+                      <select formControlName="bodyFont">
+                        <option>Inter</option><option>Manrope</option><option>Georgia</option><option>Space Grotesk</option>
+                      </select>
+                    </label>
+                    <label>Escala visual <span class="range-row"><input type="range" min="0.9" max="1.2" step="0.02" formControlName="scale"><output>{{ themeForm.controls.scale.value.toFixed(2) }}x</output></span></label>
+                    <label>Ancho del contenido
+                      <select formControlName="containerWidth">
+                        <option value="narrow">Estrecho, para leer</option>
+                        <option value="contained">Normal</option>
+                        <option value="wide">Ancho</option>
+                        <option value="full">De borde a borde</option>
+                      </select>
+                    </label>
+                    <label>Superficies
+                      <select formControlName="surface">
+                        <option value="flat">Planas</option>
+                        <option value="soft">Suaves</option>
+                        <option value="raised">Levantadas</option>
+                        <option value="glass">De cristal</option>
+                      </select>
+                    </label>
+                    <label>Bordes
+                      <select formControlName="border">
+                        <option value="none">Sin borde</option>
+                        <option value="hairline">Finísimo</option>
+                        <option value="solid">Marcado</option>
+                        <option value="thick">Grueso</option>
+                      </select>
+                    </label>
+                  </div>
+                }
+              </div>
+            }
+            @case ('pages') {
+              <div class="panel-intro"><strong>Páginas del sitio</strong><small>Crea recorridos completos. Cada página conserva sus secciones, orden y dirección.</small></div>
+              @if (brokenLinks().length) {
+                <p class="broken-links" role="status">⚠ {{ brokenLinks().length }} {{ brokenLinks().length === 1 ? 'enlace no lleva' : 'enlaces no llevan' }} a ninguna página de este sitio. Revisa los botones antes de publicar.</p>
+              }
+              <div class="sheet-pages advanced-pages" cdkDropList [cdkDropListData]="currentSite.pages" (cdkDropListDropped)="dropPage($event)">
+                @for (page of currentSite.pages; track page.id; let first = $first; let last = $last) {
+                  <article class="page-card" cdkDrag [cdkDragStartDelay]="dragStartDelay" [class.active]="activePageId() === page.id">
+                    <button type="button" class="page-select" (click)="selectPage(page.id)"><span>{{ currentSite.homePageId === page.id ? '⌂' : '▣' }}</span><strong>{{ page.name }}</strong><small>{{ page.slug }}</small></button>
+                    @if (slugEditingId() === page.id) {
+                      <div class="page-slug" (click)="$event.stopPropagation()">
+                        <label [attr.for]="'slug-' + page.id">Dirección de la página</label>
+                        <span class="slug-row">
+                          <input [id]="'slug-' + page.id" type="text" [value]="page.slug" (keydown.enter)="applySlug(page.id, $any($event.target).value)" (keydown.escape)="cancelSlugEdit()" #slugInput>
+                          <button type="button" (click)="applySlug(page.id, slugInput.value)">Guardar</button>
+                          <button type="button" (click)="cancelSlugEdit()">Cancelar</button>
+                        </span>
+                        @if (slugError()) { <small class="slug-error" role="alert">{{ slugError() }}</small> }
+                        @else { <small>Así se verá en la barra del navegador: tusitio.com{{ page.slug }}</small> }
+                      </div>
+                    }
+                    <div class="page-actions" aria-label="Acciones de página">
+                      <button type="button" cdkDragHandle aria-label="Mantén pulsado para reordenar página">Mover</button>
+                      <button type="button" (click)="renamePage(page.id)" aria-label="Renombrar página">Renombrar</button>
+                      @if (currentSite.homePageId !== page.id) { <button type="button" (click)="startSlugEdit(page.id)" aria-label="Cambiar dirección">Dirección</button> }
+                      <button type="button" [class.active]="pageMeta(page.id)?.navigation?.visible" (click)="togglePageInNavigation(page.id)"
+                        [attr.aria-pressed]="pageMeta(page.id)?.navigation?.visible">{{ pageMeta(page.id)?.navigation?.visible ? '☑ En el menú' : '☐ Oculta' }}</button>
+                      <button type="button" (click)="duplicatePage(page.id)" aria-label="Duplicar página">Duplicar</button>
+                      @if (currentSite.homePageId !== page.id) { <button type="button" (click)="setHomePage(page.id)">Hacer inicio</button> }
+                      @if (selectedSectionId() && activePageId() !== page.id) { <button type="button" (click)="moveSelectedSectionToPage(page.id)">Mover sección aquí</button> }
+                      <button type="button" (click)="movePage(page.id, -1)" [disabled]="first" aria-label="Mover página arriba">↑</button>
+                      <button type="button" (click)="movePage(page.id, 1)" [disabled]="last" aria-label="Mover página abajo">↓</button>
+                      <button type="button" class="danger" (click)="removePage(page.id)" [disabled]="currentSite.pages.length === 1">Eliminar</button>
+                    </div>
+                  </article>
+                }
+                <button type="button" class="add-page" (click)="presetPickerOpen.set(!presetPickerOpen())">＋ Nueva página</button>
+              </div>
+              @if (presetPickerOpen()) {
+                <div class="preset-picker">
+                  <div class="panel-intro"><strong>¿Qué página quieres crear?</strong><small>Cada tipo nace con sus secciones ya compuestas. Después cambias lo que quieras.</small></div>
+                  <div class="preset-grid">
+                    @for (preset of pagePresets; track preset.id) {
+                      <button type="button" class="preset-card" (click)="addPageFromPreset(preset.id)">
+                        <span aria-hidden="true">{{ preset.icon }}</span>
+                        <strong>{{ preset.name }}</strong>
+                        <small>{{ preset.description }}</small>
+                        <em>{{ preset.sections.length }} secciones</em>
+                      </button>
+                    }
+                    <button type="button" class="preset-card blank" (click)="addPage()">
+                      <span aria-hidden="true">＋</span><strong>En blanco</strong><small>Una página vacía para componerla a mano.</small><em>1 sección</em>
+                    </button>
+                  </div>
+                </div>
+              }
+            }
+          }
+      </app-editor-bottom-sheet>
+
+      <app-editor-canvas [device]="device()" [preview]="previewOpen()" [pageName]="activePage()?.name ?? 'Inicio'" [sectionCount]="sections().length" [blockCount]="blockCount()" [zoom]="canvasZoom()" [canUndo]="workspace.canUndo()" [canRedo]="workspace.canRedo()" (deviceChange)="selectDevice($event)" (zoomChange)="canvasZoom.set($event)" (zoomingChange)="zooming.set($event)" (cleared)="clearSelection()" (undo)="undo()" (redo)="redo()">
+        <article class="preview-device" [class.desktop]="device() === 'desktop'" [class.tablet]="device() === 'tablet'" [class.mobile]="device() === 'mobile'"
+          [class.zooming]="zooming()" [style.--canvas-zoom]="canvasZoom()"
+          [style]="themeVars()"
+          [style.font-family]="fontStack(currentSite.theme.bodyFont || currentSite.theme.font)" [attr.data-shadow]="currentSite.theme.shadow" [attr.data-spacing]="currentSite.theme.spacing" [attr.data-buttons]="currentSite.theme.buttonStyle" [attr.data-template]="currentSite.templateId">
+          <div id="sections-canvas" class="site-page" cdkDropList [cdkDropListData]="sections()" [cdkDropListConnectedTo]="['section-library']" (cdkDropListEntered)="validDrop('Nueva posición de sección')" (cdkDropListDropped)="dropSection($event)">
+            <!-- Cabecera compartida: vive una vez en el documento y se dibuja en
+                 todas las páginas. No entra en la lista de secciones de la
+                 página, así que no se arrastra ni desplaza sus índices. -->
+            @if (shell().header; as header) {
+              <section class="site-section shell-section" [attr.data-section]="header.type" [attr.data-variant]="header.variant || null" data-shell="header">
+                <div class="section-blocks">
+                  @for (block of header.blocks; track block.id; let blockFirst = $first; let blockLast = $last) {
+                    <ng-container [ngTemplateOutlet]="blockRenderer" [ngTemplateOutletContext]="{ $implicit: block, sectionId: header.id, target: { sectionId: header.id }, index: $index, first: blockFirst, last: blockLast }" />
+                  }
+                </div>
+              </section>
+            }
+
+            @if (sections().length === 0) {
+              <button class="canvas-empty" type="button" (click)="openSheet('sections')"><span>＋</span><strong>Tu página empieza aquí</strong><small>Añade una primera sección.</small><em>Explorar secciones</em></button>
+            }
+
+            @for (section of sections(); track section.id; let sectionFirst = $first; let sectionLast = $last) {
+              <div class="magnetic-drop-marker section-marker" data-rp-drop-kind="section" [attr.data-rp-drop-id]="'section-before-' + section.id" [attr.data-rp-drop-index]="$index" [attr.data-rp-drop-label]="'Insertar antes de ' + section.name"><span>Insertar sección aquí</span></div>
+              <section class="site-section" cdkDrag [cdkDragStartDelay]="dragStartDelay" [cdkDragData]="{ origin: 'canvas', kind: 'section', sectionId: section.id }" [class.section-selected]="selectedSectionId() === section.id && !selectedBlockId()" [class.drop-confirmed]="lastDroppedSectionId() === section.id" [attr.data-section]="section.type" [attr.data-variant]="section.variant || null" [attr.data-section-id]="section.id" (click)="$event.stopPropagation(); selectSection(section.id)" (cdkDragStarted)="startDrag(section.name, 'section')" (cdkDragEnded)="endDrag()">
+                @for (decor of decorOf(section); track decor.slot) {
+                  <div class="site-decor" [attr.data-slot]="decor.slot" [attr.data-kind]="decor.kind" [attr.data-intensity]="decor.intensity" aria-hidden="true"></div>
+                }
+                @if (selectedSectionId() === section.id && !selectedBlockId()) {
+                  <app-editor-context-toolbar kind="section" [label]="section.name" [first]="sectionFirst" [last]="sectionLast" (edit)="editSection(section.id)" (moveUp)="moveSection(section.id, -1)" (moveDown)="moveSection(section.id, 1)" (duplicate)="duplicateSection(section.id)" (remove)="removeSection(section.id)" />
+                }
+
+                <div class="section-blocks" data-drop-target [attr.data-drop-section]="section.id" [id]="blockDropListId({ sectionId: section.id })" cdkDropList [cdkDropListData]="{ sectionId: section.id }" [cdkDropListConnectedTo]="['component-library'].concat(blockDropListIds())" [cdkDropListEnterPredicate]="blockEnterPredicate" (cdkDropListEntered)="validDrop('Dentro de ' + section.name)" (cdkDropListDropped)="dropBlock($event, { sectionId: section.id })">
+                  @if (section.blocks.length === 0) { <button class="section-empty" type="button" (click)="$event.stopPropagation(); selectedSectionId.set(section.id); openSheet('components')">＋ Añadir componente</button> }
+                  @for (block of section.blocks; track block.id; let first = $first; let last = $last) {
+                    <ng-container [ngTemplateOutlet]="blockRenderer" [ngTemplateOutletContext]="{ $implicit: block, sectionId: section.id, target: { sectionId: section.id }, index: $index, first, last }" />
+                  }
+                  <div class="magnetic-drop-marker block-marker" data-rp-drop-kind="block" [attr.data-rp-drop-id]="'block-end-' + section.id" [attr.data-rp-drop-section]="section.id" [attr.data-rp-drop-index]="section.blocks.length" [attr.data-rp-drop-label]="'Final de ' + section.name"><span>Soltar al final</span></div>
+                  <button class="block-drop-hint" type="button" (click)="$event.stopPropagation(); selectedSectionId.set(section.id); openSheet('components')">＋ Añadir componente</button>
+                </div>
+              </section>
+            }
+            <div class="magnetic-drop-marker section-marker" data-rp-drop-kind="section" data-rp-drop-id="section-page-end" [attr.data-rp-drop-index]="sections().length" data-rp-drop-label="Final de la página"><span>Nueva última sección</span></div>
+            <button class="section-drop-hint" type="button" (click)="$event.stopPropagation(); openSheet('sections')">＋ Añadir sección</button>
+
+            <!-- Pie compartido, por el mismo motivo que la cabecera. -->
+            @if (shell().footer; as footer) {
+              <section class="site-section shell-section" [attr.data-section]="footer.type" [attr.data-variant]="footer.variant || null" data-shell="footer">
+                <div class="section-blocks">
+                  @for (block of footer.blocks; track block.id; let blockFirst = $first; let blockLast = $last) {
+                    <ng-container [ngTemplateOutlet]="blockRenderer" [ngTemplateOutletContext]="{ $implicit: block, sectionId: footer.id, target: { sectionId: footer.id }, index: $index, first: blockFirst, last: blockLast }" />
+                  }
+                </div>
+              </section>
+            }
+          </div>
+        </article>
+      </app-editor-canvas>
+
+      <button class="floating-add" type="button" [class.open]="fabOpen()" (click)="fabOpen.update(open => !open)" aria-label="Añadir contenido">{{ fabOpen() ? '×' : '+' }}</button>
+      @if (fabOpen()) {
+        <div class="quick-create" role="menu">
+          <button type="button" (click)="openSheet('sections')"><span>▤</span><strong>Sección</strong><small>Una franja completa</small></button>
+          <button type="button" (click)="openSheet('components')"><span>＋</span><strong>Componente</strong><small>Dentro de una sección</small></button>
+          @if (copiedBlock()) { <button type="button" (click)="pasteCopied()"><span>⎘</span><strong>Pegar</strong><small>{{ blockName(copiedBlock()!.type) }} copiado</small></button> }
+        </div>
+      }
+
+      <aside class="properties-panel" [class.mobile-open]="inspectorOpen()" aria-label="Propiedades">
+        <header class="inspector-header"><strong>Editar</strong><button type="button" (click)="inspectorOpen.set(false)" aria-label="Cerrar propiedades">×</button></header>
+        <div class="properties-mode">
+          <button type="button" [class.active]="propertiesMode() === 'site'" (click)="selectPropertiesMode('site')">Sitio</button>
+          <button type="button" [class.active]="propertiesMode() === 'section'" [disabled]="!selectedSection()" (click)="selectPropertiesMode('section')">Sección</button>
+          <button type="button" [class.active]="propertiesMode() === 'block'" [disabled]="!selectedBlock()" (click)="selectPropertiesMode('block')">Elemento</button>
+        </div>
+
+        @if (propertiesMode() === 'site') {
+          <div class="panel-intro"><strong>Estilo global <em class="simple-badge">Modo simple</em></strong><small>Colores y tipografía, sin propiedades técnicas.</small></div>
+          <div class="quick-presets">@for (template of templates; track template.id) { <button type="button" [class.active]="currentSite.templateId === template.id" [style.--preset-color]="template.theme.primary" (click)="applyTemplate(template.id)"><span></span>{{ template.name }}</button> }</div>
+          <form class="property-form" [formGroup]="themeForm">
+            <div class="property-group"><h3>Colores</h3><label>Principal <span><input type="color" formControlName="primary"><code>{{ themeForm.controls.primary.value }}</code></span></label><label>Secundario <span><input type="color" formControlName="secondary"><code>{{ themeForm.controls.secondary.value }}</code></span></label><label>Fondo <span><input type="color" formControlName="background"><code>{{ themeForm.controls.background.value }}</code></span></label><label>Texto <span><input type="color" formControlName="text"><code>{{ themeForm.controls.text.value }}</code></span></label></div>
+            <div class="property-group"><h3>Identidad</h3><label>Tipografía<select formControlName="font"><option>Inter</option><option>Manrope</option><option>Georgia</option><option>Space Grotesk</option></select></label><label>Botones<select formControlName="buttonStyle"><option value="rounded">Redondeados</option><option value="pill">Píldora</option><option value="square">Cuadrados</option></select></label></div>
+            @if (advancedOptions()) { <div class="property-group advanced-group"><h3>Opciones avanzadas</h3><label>Radio base <span class="range-row"><input type="range" min="0" max="36" formControlName="radius"><output>{{ themeForm.controls.radius.value }} px</output></span></label><label>Sombras<select formControlName="shadow"><option value="none">Sin sombra</option><option value="soft">Suave</option><option value="strong">Marcada</option></select></label><label>Espaciado<select formControlName="spacing"><option value="compact">Compacto</option><option value="comfortable">Cómodo</option><option value="airy">Amplio</option></select></label></div> }
+          </form>
+          <button class="more-options" type="button" (click)="advancedOptions.update(open => !open)">{{ advancedOptions() ? 'Ocultar opciones avanzadas' : 'Más opciones' }}</button>
+        } @else if (propertiesMode() === 'section' && selectedSection(); as section) {
+          <div class="selected-summary"><span>{{ section.name.charAt(0) }}</span><div><strong>{{ section.name }}</strong><small>Sección seleccionada</small></div></div>
+          <div class="property-form">
+            @if (sectionVariants().length) {
+              <div class="property-group">
+                <h3>Composición</h3>
+                <label>Diseño de la sección
+                  <select [value]="section.variant || ''" (change)="changeSectionVariant($any($event.target).value)">
+                    <option value="">Sin composición</option>
+                    @for (contract of sectionVariants(); track contract.variant) { <option [value]="contract.variant">{{ contract.label }}</option> }
+                  </select>
+                </label>
+                <small class="property-hint">Cada diseño coloca el contenido de una forma distinta. Tus textos e imágenes se conservan.</small>
+              </div>
+            }
+            @if (sectionDecorSlots().length) {
+              <div class="property-group">
+                <h3>Profundidad</h3>
+                @for (entry of sectionDecorSlots(); track entry.slot) {
+                  <label>{{ decorSlotLabel(entry.slot) }}
+                    <select [value]="entry.current.kind" (change)="changeDecorKind(entry.slot, $any($event.target).value)">
+                      @for (kind of decorKinds; track kind) { <option [value]="kind">{{ decorKindLabel(kind) }}</option> }
+                    </select>
+                  </label>
+                  @if (entry.current.kind !== 'none') {
+                    <label>Intensidad
+                      <select [value]="entry.current.intensity" (change)="changeDecorIntensity(entry.slot, $any($event.target).value)">
+                        @for (level of decorIntensities; track level) { <option [value]="level">{{ decorIntensityLabel(level) }}</option> }
+                      </select>
+                    </label>
+                  }
+                }
+                <small class="property-hint">El diseño decide dónde va cada adorno; tú eliges cuál y con cuánta fuerza.</small>
+              </div>
+            }
+            @if (!sectionVariants().length) {
+              <div class="property-group"><h3>Composición</h3><small class="property-hint">Esta sección todavía no tiene diseños alternativos.</small></div>
+            }
+          </div>
+        } @else if (selectedBlock(); as block) {
+          <div class="selected-summary"><span>{{ blockName(block.type).charAt(0) }}</span><div><strong>{{ blockName(block.type) }}</strong><small>Elemento seleccionado</small></div></div>
+          <nav class="property-tabs"><button type="button" [class.active]="propertiesTab() === 'content'" (click)="selectPropertiesTab('content')">Contenido</button><button type="button" [class.active]="propertiesTab() === 'style'" (click)="selectPropertiesTab('style')">Estilo</button>@if (isMedia(block.type)) { <button type="button" [class.active]="propertiesTab() === 'image'" (click)="selectPropertiesTab('image')">{{ isGallery(block.type) ? 'Galería' : 'Imagen' }}</button> }@if (advancedOptions()) { <button type="button" [class.active]="propertiesTab() === 'layout'" (click)="selectPropertiesTab('layout')">Diseño</button> }</nav>
+          <form class="property-form" [formGroup]="blockForm">
+            @if (propertiesTab() === 'content') { <div class="property-group"><h3>Contenido</h3><label for="block-content">Texto<textarea id="block-content" rows="5" formControlName="content"></textarea></label>@if (hasLink(block.type)) { <label>Enlace<input type="text" formControlName="link" placeholder="https://…"></label> }@if (hasAlt(block.type)) { <label>Texto alternativo<input type="text" formControlName="alt" placeholder="Describe la imagen"></label> }@if (block.type === 'card') { <label>Antetítulo<input type="text" formControlName="eyebrow" placeholder="DESTACADO"></label><label>Descripción<textarea rows="3" formControlName="body" placeholder="Qué hace especial a este elemento"></textarea></label> }</div> }
+            @if (propertiesTab() === 'style') { <div class="property-group"><h3>Estilo</h3><label>Énfasis<span class="segment-control"><button type="button" [class.active]="blockForm.controls.bold.value" (click)="toggleFormat('bold')"><b>B</b></button><button type="button" [class.active]="blockForm.controls.italic.value" (click)="toggleFormat('italic')"><i>I</i></button></span></label><label>Alineación<span class="segment-control"><button type="button" [class.active]="blockForm.controls.alignment.value === 'left'" (click)="blockForm.controls.alignment.setValue('left')">Izq.</button><button type="button" [class.active]="blockForm.controls.alignment.value === 'center'" (click)="blockForm.controls.alignment.setValue('center')">Centro</button><button type="button" [class.active]="blockForm.controls.alignment.value === 'right'" (click)="blockForm.controls.alignment.setValue('right')">Der.</button></span></label><label>Color de texto<input type="color" formControlName="textColor"></label><label>Color de fondo<input type="color" formControlName="backgroundColor"></label><label>Tamaño<select formControlName="size"><option value="small">Pequeño</option><option value="medium">Mediano</option><option value="large">Grande</option></select></label></div> }
+            @if (propertiesTab() === 'layout') { <div class="property-group"><h3>Diseño</h3><label>Relleno <span class="range-row"><input type="range" min="0" max="80" formControlName="padding"><output>{{ blockForm.controls.padding.value }} px</output></span></label><label>Margen <span class="range-row"><input type="range" min="0" max="64" formControlName="margin"><output>{{ blockForm.controls.margin.value }} px</output></span></label><label>Radio <span class="range-row"><input type="range" min="0" max="48" formControlName="radius"><output>{{ blockForm.controls.radius.value }} px</output></span></label><label>Ancho<select formControlName="width"><option value="full">Todo el ancho</option><option value="content">Ajustado</option></select></label><label class="check-row"><input type="checkbox" formControlName="border"> Mostrar borde</label></div> }
+            <!-- Pestañas o acordeón seleccionados: sus paneles se gestionan aquí,
+                 y toda acción pasa por las operaciones puras del modelo. -->
+            @if (propertiesTab() === 'content' && panelHost(block.id); as host) {
+              <div class="property-group collection-properties">
+                <h3>{{ host.type === 'tabs' ? 'Pestañas' : 'Acordeón' }} · {{ panelsOf(block.id).length }} paneles</h3>
+
+                @if (host.type === 'accordion') {
+                  <label>Apertura<select [value]="$any(host).multiple ? 'multiple' : 'single'" (change)="setAccordionMode(block.id, $any($event.target).value === 'multiple')">
+                    <option value="single">Sólo uno abierto</option><option value="multiple">Varios a la vez</option>
+                  </select></label>
+                  <label class="switch-row"><input type="checkbox" [checked]="$any(host).firstOpen === true" (change)="setAccordionFirstOpen(block.id, $any($event.target).checked)"> Abrir el primero al cargar</label>
+                  <label>Marca<select [value]="$any(host).icon || 'chevron'" (change)="setAccordionIcon(block.id, $any($event.target).value)">
+                    <option value="chevron">Flecha</option><option value="plus">Más y menos</option>
+                  </select></label>
+                }
+
+                <ol class="collection-items">
+                  @for (panel of panelsOf(block.id); track panel.id; let first = $first; let last = $last; let index = $index) {
+                    <li>
+                      <input class="collection-select" type="text" [value]="panelLabel(panel)"
+                        (change)="renamePanel(panel.id, $any($event.target).value)"
+                        [attr.aria-label]="'Nombre del panel ' + (index + 1)">
+                      <span class="collection-actions">
+                        <button type="button" (click)="selectBlock(selectedSectionId() || '', panel.id)" aria-label="Editar contenido del panel">✎</button>
+                        <button type="button" (click)="movePanel(block.id, panel.id, -1)" [disabled]="first" aria-label="Mover antes">↑</button>
+                        <button type="button" (click)="movePanel(block.id, panel.id, 1)" [disabled]="last" aria-label="Mover después">↓</button>
+                        <button type="button" (click)="duplicatePanel(panel.id)" aria-label="Duplicar panel">⧉</button>
+                        <button type="button" class="danger" (click)="removePanel(panel.id)" [disabled]="panelsOf(block.id).length === 1" aria-label="Eliminar panel">×</button>
+                      </span>
+                      @if (host.type === 'tabs') {
+                        <span class="panel-flags">
+                          <label class="switch-row"><input type="radio" name="default-tab" [checked]="($any(host).defaultTab || 0) === index" (change)="setDefaultTab(block.id, index)"> Abre por omisión</label>
+                          <label class="switch-row"><input type="checkbox" [checked]="$any(panel).disabled === true" (change)="toggleTabDisabled(panel.id, $any($event.target).checked)"> Deshabilitada</label>
+                        </span>
+                      }
+                    </li>
+                  }
+                </ol>
+                <button type="button" class="add-collection-item" (click)="addPanel(block.id)">＋ Añadir panel</button>
+              </div>
+            }
+
+            <!-- Colección seleccionada: el reparto es del conjunto y las piezas
+                 se gestionan aquí. Toda acción pasa por las operaciones puras. -->
+            @if (propertiesTab() === 'content' && collectionNode(block.id); as collection) {
+              <div class="property-group collection-properties">
+                <h3>Colección · {{ collection.children.length }} piezas</h3>
+                <label>Disposición<select [value]="collection.layout" (change)="setCollectionLayout(block.id, $any($event.target).value)">
+                  @for (option of collectionLayouts; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+                </select></label>
+                @if (collection.layout === 'grid' || collection.layout === 'carousel') {
+                  <label>{{ collection.layout === 'grid' ? 'Columnas' : 'Piezas a la vista' }}<select [value]="collection.columns || 3" (change)="setCollectionColumns(block.id, $any($event.target).value)">
+                    <option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                  </select></label>
+                }
+                <ol class="collection-items">
+                  @for (item of collection.children; track item.id; let first = $first; let last = $last) {
+                    <li>
+                      <button type="button" class="collection-select" (click)="selectBlock(selectedSectionId() || '', item.id)">{{ item.name }}</button>
+                      <span class="collection-actions">
+                        <button type="button" (click)="moveCollectionItem(item.id, -1)" [disabled]="first" aria-label="Subir pieza">↑</button>
+                        <button type="button" (click)="moveCollectionItem(item.id, 1)" [disabled]="last" aria-label="Bajar pieza">↓</button>
+                        <button type="button" (click)="duplicateCollectionItem(item.id)" aria-label="Duplicar pieza">⧉</button>
+                        <button type="button" class="danger" (click)="removeCollectionItem(item.id)" [disabled]="collection.children.length === 1" aria-label="Eliminar pieza">×</button>
+                      </span>
+                    </li>
+                  }
+                </ol>
+                <button type="button" class="add-collection-item" (click)="addCollectionItem(block.id)">＋ Añadir pieza</button>
+
+                <!-- Filtros: nada aquí habla de categorías «del modelo» ni de
+                     identificadores. El usuario crea grupos y les pone nombre. -->
+                <h3>Grupos para filtrar</h3>
+                <p class="property-hint">Deja que el visitante vea sólo una parte de la serie. Sin grupos, la barra no aparece.</p>
+                <label>Aspecto<select [value]="collection.filters?.mode || 'chips'"
+                  (change)="setFilterMode(block.id, $any($event.target).value)">
+                  <option value="chips">Etiquetas redondas</option>
+                  <option value="tabs">Pestañas</option>
+                  <option value="none">Sin barra de grupos</option>
+                </select></label>
+                <label class="switch">
+                  <input type="checkbox" [checked]="collection.filters?.search === true"
+                    (change)="setFilterSearch(block.id, $any($event.target).checked)" />
+                  Añadir un buscador
+                </label>
+                @if (collection.filters?.categories?.length) {
+                  <label>Nombre del grupo que lo enseña todo<input type="text"
+                    [value]="collection.filters?.allLabel || 'Todo'"
+                    (change)="setFilterAllLabel(block.id, $any($event.target).value)" /></label>
+                  <ol class="collection-items">
+                    @for (category of collection.filters?.categories || []; track category.id; let first = $first; let last = $last) {
+                      <li>
+                        <input class="collection-select" type="text" [value]="category.label"
+                          [attr.aria-label]="'Nombre del grupo ' + category.label"
+                          (change)="renameCategory(block.id, category.id, $any($event.target).value)" />
+                        <span class="collection-actions">
+                          <button type="button" (click)="moveCategory(block.id, $index, $index - 1)" [disabled]="first" aria-label="Subir grupo">↑</button>
+                          <button type="button" (click)="moveCategory(block.id, $index, $index + 1)" [disabled]="last" aria-label="Bajar grupo">↓</button>
+                          <button type="button" class="danger" (click)="removeCategory(block.id, category.id)" aria-label="Eliminar grupo">×</button>
+                        </span>
+                      </li>
+                    }
+                  </ol>
+                }
+                <button type="button" class="add-collection-item" (click)="addCategory(block.id)">＋ Añadir grupo</button>
+              </div>
+            }
+            @if (propertiesTab() === 'content' && parentCollection(block.id); as collection) {
+              <div class="property-group collection-properties">
+                <h3>Pieza {{ collectionItemIndex(block.id) + 1 }} de {{ collection.children.length }}</h3>
+                <p class="property-hint">Forma parte de una colección. Lo que cambies aquí afecta sólo a esta pieza.</p>
+                <span class="collection-actions">
+                  <button type="button" (click)="moveCollectionItem(block.id, -1)" [disabled]="collectionItemIndex(block.id) === 0">↑ Subir</button>
+                  <button type="button" (click)="moveCollectionItem(block.id, 1)" [disabled]="collectionItemIndex(block.id) === collection.children.length - 1">↓ Bajar</button>
+                  <button type="button" (click)="duplicateCollectionItem(block.id)">⧉ Duplicar</button>
+                  <button type="button" class="danger" (click)="removeCollectionItem(block.id)" [disabled]="collection.children.length === 1">× Eliminar</button>
+                </span>
+                @if (collection.filters?.categories?.length) {
+                  <h3>Grupos de esta pieza</h3>
+                  <p class="property-hint">Puede estar en varios. Sin marcar ninguno, sólo se ve cuando no hay filtro puesto.</p>
+                  @for (category of collection.filters?.categories || []; track category.id) {
+                    <label class="switch">
+                      <input type="checkbox" [checked]="cardHasCategory(block.id, category.id)"
+                        (change)="toggleCardCategory(block.id, category.id)" />
+                      {{ category.label }}
+                    </label>
+                  }
+                }
+                <button type="button" class="collection-select" (click)="selectBlock(selectedSectionId() || '', collection.id)">Editar la colección entera</button>
+              </div>
+            }
+            @if (propertiesTab() === 'image' && block.type === 'image') {
+              <div class="property-group image-properties">
+                <h3>Imagen</h3>
+                <button class="replace-image" type="button" (click)="openMediaLibrary(block.id)">↥ {{ block.assetId ? 'Reemplazar imagen' : 'Elegir imagen' }}</button>
+                <!-- Estos controles escriben sobre el nodo v3: pie de foto,
+                     decorativa, opacidad y foco continuo no existen en el
+                     vocabulario del canvas anterior. -->
+                <label>Ajuste<select [value]="imageNode(block.id)?.fit || 'cover'" (change)="setImageFit(block.id, $any($event.target).value)">
+                  <option value="cover">Cubrir</option><option value="contain">Contener</option><option value="fill">Rellenar</option></select></label>
+                @if ((imageNode(block.id)?.fit || 'cover') === 'fill') { <p class="alt-warning" role="status">⚠ «Rellenar» estira la imagen para ocupar el hueco: puede deformarla.</p> }
+                <label>Proporción<select [value]="imageNode(block.id)?.ratio || 'original'" (change)="setImageRatio(block.id, $any($event.target).value)">
+                  @for (option of imageRatioOptions; track option.value) { <option [value]="option.value">{{ option.label }}</option> }</select></label>
+                <fieldset class="focal-control"><legend>Punto focal</legend>
+                  <p class="property-hint">Toca o arrastra sobre la miniatura el punto que no se puede recortar.</p>
+                  <div class="focal-picker" role="application" tabindex="0" [attr.aria-label]="'Punto focal: ' + focalLabel(block.id)"
+                    (pointerdown)="startFocalDrag(block.id, $event)" (pointermove)="moveFocalDrag(block.id, $event)" (pointerup)="endFocalDrag($event)" (keydown)="nudgeFocal(block.id, $event)">
+                    <app-media-image [assetId]="block.assetId" [alt]="''" [decorative]="true" fit="cover" ratio="1:1" [editable]="false" />
+                    <span class="focal-dot" aria-hidden="true" [style.left.%]="imageNode(block.id)?.focalX ?? 50" [style.top.%]="imageNode(block.id)?.focalY ?? 50"></span>
+                  </div>
+                  <output class="focal-readout">{{ focalLabel(block.id) }}</output>
+                </fieldset>
+                <label>Pie de foto<input type="text" [value]="imageNode(block.id)?.caption || ''" (change)="setImageCaption(block.id, $any($event.target).value)" placeholder="Opcional: se muestra bajo la imagen"></label>
+                <label class="switch-row"><input type="checkbox" [checked]="imageNode(block.id)?.decorative === true" (change)="setImageDecorative(block.id, $any($event.target).checked)"> Imagen decorativa</label>
+                <label>Texto alternativo<input type="text" formControlName="alt" placeholder="Describe lo importante de la imagen"></label>
+                @if (!blockForm.controls.alt.value.trim()) { <p class="alt-warning" role="status">⚠ Añade una descripción para personas que no pueden ver la imagen.</p> }
+                <label>Esquinas <span class="range-row"><input type="range" min="0" max="48" formControlName="radius"><output>{{ blockForm.controls.radius.value }} px</output></span></label>
+                <label>Sombra<select formControlName="imageShadow"><option value="none">Sin sombra</option><option value="soft">Suave</option><option value="strong">Marcada</option></select></label>
+              </div>
+            }
+            @if (propertiesTab() === 'image' && block.type === 'gallery') {
+              <div class="property-group gallery-properties"><h3>Galería</h3><button class="replace-image" type="button" (click)="openMediaLibrary(block.id)">▦ Elegir imágenes</button><p>{{ block.assetIds.length }} imágenes seleccionadas</p><label>Columnas<select formControlName="galleryColumns"><option [ngValue]="2">2 columnas</option><option [ngValue]="3">3 columnas</option><option [ngValue]="4">4 columnas</option></select></label></div>
+            }
+          </form>
+          <button class="more-options" type="button" (click)="advancedOptions.update(open => !open)">{{ advancedOptions() ? 'Ocultar opciones avanzadas' : 'Más opciones' }}</button>
+          <button class="delete-button" type="button" (click)="removeBlock(block.id)">Eliminar elemento</button>
+        } @else { <div class="properties-empty"><span>↖</span><strong>Selecciona un elemento</strong><p>Toca cualquier elemento del lienzo para editarlo.</p></div> }
+      </aside>
+    </div>
+
+    <ng-template #blockRenderer let-block let-sectionId="sectionId" let-target="target" let-index="index" let-first="first" let-last="last">
+      <div class="magnetic-drop-marker block-marker" data-rp-drop-kind="block" [attr.data-rp-drop-id]="'block-before-' + block.id" [attr.data-rp-drop-section]="target.sectionId" [attr.data-rp-drop-parent]="target.parentBlockId || null" [attr.data-rp-drop-slot]="target.slotIndex ?? null" [attr.data-rp-drop-index]="index" [attr.data-rp-drop-label]="'Insertar antes de ' + blockName(block.type)"><span>Insertar aquí</span></div>
+      <div class="rendered-block" cdkDrag [cdkDragDisabled]="editingBlockId() === block.id || ((block.type === 'container' || block.type === 'columns') && selectedBlockId() !== block.id)" [cdkDragStartDelay]="dragStartDelay" [cdkDragData]="{ origin: 'canvas', kind: 'block', sectionId, blockId: block.id, type: block.type }" [attr.data-block]="block.type" [attr.data-role]="block.role || null"
+        [class.selected]="selectedBlockId() === block.id" [class.size-small]="block.style.size === 'small'" [class.size-large]="block.style.size === 'large'" [class.content-width]="block.style.width === 'content'"
+        [class.drop-confirmed]="lastDroppedBlockId() === block.id" [class.button-outline]="block.type === 'button' && block.style.border"
+        [style.text-align]="block.style.alignment" [style.color]="block.style.textColor || null" [style.background-color]="block.style.backgroundColor || null" [style.padding.px]="block.style.padding" [style.margin-top.px]="block.style.margin" [style.margin-bottom.px]="block.style.margin" [style.border]="block.style.border ? '1px solid currentColor' : '1px solid transparent'" [style.border-radius.px]="block.style.radius" [style.font-weight]="block.style.bold ? '800' : null" [style.font-style]="block.style.italic ? 'italic' : null"
+        (click)="$event.stopPropagation(); handleBlockTap(sectionId, block.id)" (cdkDragStarted)="startBlockDrag(block.id, sectionId, blockName(block.type))" (cdkDragEnded)="finishBlockDrag($event)">
+        @if (selectedBlockId() === block.id) {
+          <app-editor-context-toolbar kind="block" [label]="blockName(block.type)" (edit)="editBlock(block)" (style)="openInspector('style')" (duplicate)="duplicateBlock(block.id)" (remove)="removeBlock(block.id)" />
+          @if (isDirectText(block.type) && editingBlockId() === block.id) {
+            <div class="inline-format" (click)="$event.stopPropagation()"><button type="button" [class.active]="block.style.bold" (click)="toggleFormat('bold')"><b>B</b></button><button type="button" [class.active]="block.style.italic" (click)="toggleFormat('italic')"><i>I</i></button><button type="button" (click)="blockForm.controls.alignment.setValue(block.style.alignment === 'left' ? 'center' : block.style.alignment === 'center' ? 'right' : 'left')">Alinear</button><input type="color" [value]="block.style.textColor || currentSite.theme.text" (input)="blockForm.controls.textColor.setValue($any($event.target).value)" aria-label="Color"><button type="button" (click)="blockForm.controls.size.setValue(block.style.size === 'small' ? 'medium' : block.style.size === 'medium' ? 'large' : 'small')">Tamaño</button><input class="inline-link" type="url" [value]="block.style.link" (change)="setSelectedLink($event)" placeholder="Enlace"><button class="finish-edit" type="button" (click)="finishInlineEdit()">Listo</button></div>
+          }
+        }
+        @switch (block.type) {
+          @case ('heading') { <h1 [id]="'editable-' + block.id" [attr.contenteditable]="editingBlockId() === block.id" spellcheck="true" [textContent]="block.content" (dblclick)="beginInlineEdit(block.id)" (input)="editInline(block.id, $event)"></h1> }
+          @case ('subheading') { <h2 [id]="'editable-' + block.id" [attr.contenteditable]="editingBlockId() === block.id" spellcheck="true" [textContent]="block.content" (dblclick)="beginInlineEdit(block.id)" (input)="editInline(block.id, $event)"></h2> }
+          @case ('text') {
+            @if (block.role === 'navigation' && sectionId === shell().header?.id && navigation().length) {
+              <!-- El menú se deriva de las páginas: escribirlo a mano obligaría a
+                   repetir cada alta, y a que el texto y el sitio divergieran. -->
+              <nav class="site-navigation" [attr.aria-label]="'Navegación del sitio'">
+                @for (entry of navigation(); track entry.pageId) {
+                  <a [href]="entry.slug" [class.current]="entry.pageId === activePageId()"
+                    [attr.aria-current]="entry.pageId === activePageId() ? 'page' : null"
+                    (click)="followNavigation($event, entry.pageId)">{{ entry.label }}</a>
+                }
+              </nav>
+            } @else {
+              <p [id]="'editable-' + block.id" [attr.contenteditable]="editingBlockId() === block.id" spellcheck="true" [textContent]="block.content" (dblclick)="beginInlineEdit(block.id)" (input)="editInline(block.id, $event)"></p>
+            }
+          }
+          @case ('image') { <div class="image-visual" (dblclick)="openMediaLibrary(block.id)"><app-media-image [assetId]="block.assetId" [alt]="block.style.alt" [fit]="block.style.imageFit" [position]="block.style.imagePosition" [aspectRatio]="block.style.imageAspectRatio" [shadow]="block.style.imageShadow" [radius]="block.style.radius" [width]="block.assetWidth" [height]="block.assetHeight" [priority]="mediaPriority(sectionId)" (choose)="openMediaLibrary(block.id)" /></div> }
+          @case ('button') { <a class="site-button" [href]="block.style.link" [id]="'editable-' + block.id" [attr.contenteditable]="editingBlockId() === block.id" [style.background-color]="block.style.backgroundColor || null" [style.border-color]="block.style.backgroundColor || null" [style.border-radius.px]="block.style.radius" [textContent]="block.content" (dblclick)="beginInlineEdit(block.id)" (input)="editInline(block.id, $event)" (click)="$event.preventDefault()"></a> }
+          @case ('button-group') { <div class="button-group"><a class="site-button" href="#" (click)="$event.preventDefault()">{{ block.content.split('·')[0] }}</a><a class="site-button secondary" href="#" (click)="$event.preventDefault()">{{ block.content.split('·')[1] || 'Saber más' }}</a></div> }
+          @case ('card') { <div class="content-card">@if (block.eyebrow) { <small>{{ block.eyebrow }}</small> }<strong [id]="'editable-' + block.id" [attr.contenteditable]="editingBlockId() === block.id" [textContent]="block.content" (dblclick)="beginInlineEdit(block.id)" (input)="editInline(block.id, $event)"></strong>@if (block.body) { <p>{{ block.body }}</p> }</div> }
+          @case ('icon') { <span class="large-icon" [id]="'editable-' + block.id" [attr.contenteditable]="editingBlockId() === block.id" [textContent]="block.content" (dblclick)="beginInlineEdit(block.id)" (input)="editInline(block.id, $event)"></span> }
+          @case ('badge') { <span class="site-badge" [id]="'editable-' + block.id" [attr.contenteditable]="editingBlockId() === block.id" [textContent]="block.content" (dblclick)="beginInlineEdit(block.id)" (input)="editInline(block.id, $event)"></span> }
+          @case ('list') { <div class="site-list direct-list" [id]="'editable-' + block.id" [attr.contenteditable]="editingBlockId() === block.id" [textContent]="block.content" (dblclick)="beginInlineEdit(block.id)" (input)="editInline(block.id, $event)"></div> }
+          @case ('divider') { <hr> }
+          @case ('spacer') { <div class="spacer-visual"><span>Espacio</span></div> }
+          @case ('container') {
+            <div class="container-visual"><strong>{{ block.content }}</strong>
+              <div class="nested-drop-zone" data-drop-target [attr.data-drop-section]="sectionId" [attr.data-drop-parent]="block.id" data-drop-slot="0" [id]="blockDropListId({ sectionId, parentBlockId: block.id, slotIndex: 0 })" cdkDropList [cdkDropListData]="{ sectionId, parentBlockId: block.id, slotIndex: 0 }" [cdkDropListConnectedTo]="['component-library'].concat(blockDropListIds())" [cdkDropListEnterPredicate]="blockEnterPredicate" (cdkDropListEntered)="validDrop('Dentro del contenedor')" (cdkDropListDropped)="dropBlock($event, { sectionId, parentBlockId: block.id, slotIndex: 0 })">
+                @for (child of block.slots?.[0] ?? []; track child.id; let childFirst = $first; let childLast = $last) { <ng-container [ngTemplateOutlet]="blockRenderer" [ngTemplateOutletContext]="{ $implicit: child, sectionId, target: { sectionId, parentBlockId: block.id, slotIndex: 0 }, index: $index, first: childFirst, last: childLast }" /> }
+                <div class="magnetic-drop-marker block-marker" data-rp-drop-kind="block" [attr.data-rp-drop-id]="'container-end-' + block.id" [attr.data-rp-drop-section]="sectionId" [attr.data-rp-drop-parent]="block.id" data-rp-drop-slot="0" [attr.data-rp-drop-index]="block.slots?.[0]?.length ?? 0" data-rp-drop-label="Final del contenedor"><span>Soltar dentro</span></div>
+                @if ((block.slots?.[0]?.length ?? 0) === 0) { <button type="button" (click)="$event.stopPropagation(); openSheet('components')">＋ Suelta contenido aquí</button> }
+              </div>
+            </div>
+          }
+          @case ('columns') {
+            <div class="columns-visual">@for (slot of block.slots ?? [[], []]; track $index; let slotIndex = $index) {
+              <div class="nested-drop-zone" data-drop-target [attr.data-drop-section]="sectionId" [attr.data-drop-parent]="block.id" [attr.data-drop-slot]="slotIndex" [id]="blockDropListId({ sectionId, parentBlockId: block.id, slotIndex })" cdkDropList [cdkDropListData]="{ sectionId, parentBlockId: block.id, slotIndex }" [cdkDropListConnectedTo]="['component-library'].concat(blockDropListIds())" [cdkDropListEnterPredicate]="blockEnterPredicate" (cdkDropListEntered)="validDrop('Dentro de la columna ' + (slotIndex + 1))" (cdkDropListDropped)="dropBlock($event, { sectionId, parentBlockId: block.id, slotIndex })">
+                @for (child of slot; track child.id; let childFirst = $first; let childLast = $last) { <ng-container [ngTemplateOutlet]="blockRenderer" [ngTemplateOutletContext]="{ $implicit: child, sectionId, target: { sectionId, parentBlockId: block.id, slotIndex }, index: $index, first: childFirst, last: childLast }" /> }
+                <div class="magnetic-drop-marker block-marker" data-rp-drop-kind="block" [attr.data-rp-drop-id]="'column-end-' + block.id + '-' + slotIndex" [attr.data-rp-drop-section]="sectionId" [attr.data-rp-drop-parent]="block.id" [attr.data-rp-drop-slot]="slotIndex" [attr.data-rp-drop-index]="slot.length" [attr.data-rp-drop-label]="'Final de la columna ' + (slotIndex + 1)"><span>Soltar en columna {{ slotIndex + 1 }}</span></div>
+                @if (slot.length === 0) { <button type="button" (click)="$event.stopPropagation(); openSheet('components')">＋ Columna {{ slotIndex + 1 }}</button> }
+              </div>
+            }</div>
+          }
+          @case ('gallery') { <div class="gallery-visual" [style.--gallery-columns]="block.columns">@for (assetId of block.assetIds; track assetId) { <app-media-image [assetId]="assetId" aspectRatio="1:1" fit="cover" position="center" [radius]="block.style.radius" [shadow]="block.style.imageShadow" [priority]="mediaPriority(sectionId)" /> } @if (block.assetIds.length === 0) { <button class="gallery-empty" type="button" (click)="$event.stopPropagation(); openMediaLibrary(block.id)"><span>▦</span><strong>Toca para elegir imágenes</strong></button> }</div> }
+        }
+      </div>
+    </ng-template>
+    @if (previewTemplate(); as template) { <app-template-preview [template]="template" (closed)="closeTemplatePreview()" (chosen)="applyTemplate($event)" /> }
+    @if (mediaLibraryOpen()) { <app-media-library [mode]="mediaLibraryMode()" [initialSelection]="mediaInitialSelection()" (closed)="closeMediaLibrary()" (chosen)="chooseMedia($event)" /> }
+  </section>
+} @else {
+  <section class="not-found"><span>404</span><h1>Este sitio no está en este navegador.</h1><p>Vuelve al inicio y crea uno nuevo.</p><a routerLink="/">Volver a tus sitios</a></section>
+}

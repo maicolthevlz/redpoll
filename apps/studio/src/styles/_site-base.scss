@@ -1,0 +1,78 @@
+/* Apariencia base del sitio renderizado, sin nada de edición.
+ *
+ * Vivía dentro de editor-page.scss, lo que ataba el aspecto del sitio al
+ * componente del editor: el preview no podía reutilizarlo. Al ser global, el
+ * lienzo del editor y `app-site-renderer` la comparten, y la capa de
+ * composición (`_site-compositions.scss`) la sobrescribe por variante.
+ *
+ * Las miradas por plantilla llevan `:not([data-variant])` a propósito: son el
+ * aspecto de reserva de una sección sin composición declarada, y no deben
+ * competir con una variante que sí la declara.
+ */
+
+.site-section { background:transparent; min-height:100px; padding:3.2rem clamp(1rem,7%,7rem); position:relative; }
+.preview-device[data-spacing=compact] .site-section { padding-bottom:2rem; padding-top:2rem; }
+.preview-device[data-spacing=airy] .site-section { padding-bottom:5rem; padding-top:5rem; }
+
+.section-blocks { min-height:56px; position:relative; }
+.rendered-block { max-width:100%; min-height:22px; position:relative; }
+.rendered-block.content-width { margin-left:auto; margin-right:auto; width:fit-content; }
+.rendered-block.size-small { font-size:.82em; }
+.rendered-block.size-large { font-size:1.2em; }
+
+.rendered-block h1,.rendered-block h2,.rendered-block p { color:inherit; margin:0; overflow-wrap:anywhere; }
+.rendered-block h1 { font-size:clamp(2.25rem,6vw,5.8rem); font-weight:680; letter-spacing:-.055em; line-height:.96; }
+.rendered-block h2 { font-size:clamp(1.55rem,3vw,3rem); letter-spacing:-.035em; line-height:1.08; }
+.rendered-block p { font-size:clamp(.9rem,1.3vw,1.08rem); line-height:1.7; opacity:.8; white-space:pre-line; }
+.rendered-block hr { border:0; border-top:1px solid color-mix(in srgb,var(--site-text) 22%,transparent); }
+
+.site-button { background:var(--site-primary); border:1px solid var(--site-primary); color:#fff; display:inline-block; font-size:.78rem; font-weight:750; padding:.82rem 1.15rem; text-decoration:none; }
+.preview-device[data-buttons=pill] .site-button { border-radius:999px; }
+.preview-device[data-buttons=rounded] .site-button { border-radius:min(var(--site-radius),14px); }
+.preview-device[data-buttons=square] .site-button { border-radius:0; }
+.site-button.secondary { background:transparent; color:var(--site-text); }
+.button-group { display:flex; flex-wrap:wrap; gap:.65rem; }
+
+.site-badge { background:color-mix(in srgb,var(--site-primary) 13%,transparent); border:1px solid color-mix(in srgb,var(--site-primary) 28%,transparent); border-radius:999px; color:var(--site-primary); display:inline-block; font-size:.62rem; font-weight:850; letter-spacing:.1em; padding:.4rem .65rem; }
+.large-icon { color:var(--site-primary); font-size:2.8rem; }
+.site-list { line-height:1.9; white-space:pre-line; }
+.direct-list::first-line { color:var(--site-primary); }
+
+.content-card,.container-visual,.columns-visual > .nested-drop-zone { background:color-mix(in srgb,var(--site-secondary) 11%,var(--site-bg)); border:1px solid color-mix(in srgb,var(--site-text) 10%,transparent); border-radius:var(--site-radius); padding:1.2rem; }
+.content-card { display:flex; flex-direction:column; min-height:150px; }
+.content-card small { color:var(--site-primary); font-size:.57rem; font-weight:850; letter-spacing:.1em; }
+.content-card strong { font-size:1.05rem; line-height:1.3; margin:.75rem 0 .35rem; }
+.content-card p { font-size:.76rem; }
+.container-visual > strong { color:var(--site-primary); display:block; font:750 .58rem Inter,sans-serif; letter-spacing:.08em; margin-bottom:.6rem; text-transform:uppercase; }
+.columns-visual { display:grid; gap:.75rem; grid-template-columns:1fr; }
+
+.image-visual { border-radius:inherit; position:relative; }
+.gallery-visual { display:grid; gap:.55rem; grid-template-columns:repeat(var(--gallery-columns,3),minmax(0,1fr)); }
+.gallery-visual app-media-image { min-width:0; }
+.spacer-visual { border-left:1px dashed var(--site-primary); height:55px; margin:auto; opacity:.55; width:1px; }
+.spacer-visual span { background:var(--site-bg); color:var(--site-primary); font:650 .52rem Inter,sans-serif; left:50%; padding:.2rem; position:absolute; transform:translateX(-50%); }
+
+/* Disposición de reserva por tipo de sección, para las que aún no tienen variante. */
+.site-section[data-section=header]:not([data-variant]) { border-bottom:1px solid color-mix(in srgb,var(--site-text) 10%,transparent); padding-bottom:1rem!important; padding-top:1rem!important; }
+.site-section[data-section=header]:not([data-variant]) .section-blocks { align-items:center; display:flex; gap:.75rem; justify-content:space-between; }
+.site-section[data-section=header]:not([data-variant]) .rendered-block h1 { font-size:1.05rem; letter-spacing:-.02em; }
+.site-section[data-section=hero]:not([data-variant]) { min-height:390px; }
+.site-section[data-section=benefits] .section-blocks,.site-section[data-section=services] .section-blocks,.site-section[data-section=testimonials] .section-blocks { display:grid; gap:.8rem; grid-template-columns:1fr; }
+.site-section[data-section=benefits] .rendered-block:first-child,.site-section[data-section=services] .rendered-block:first-child,.site-section[data-section=testimonials] .rendered-block:first-child { grid-column:1/-1; }
+.site-section[data-section=about] .section-blocks,.site-section[data-section=features] .section-blocks { display:grid; gap:1rem; grid-template-columns:1fr; }
+.site-section[data-section=cta] { background:var(--site-primary); color:#fff; text-align:center; }
+.site-section[data-section=cta] .section-blocks { align-items:center; display:flex; flex-direction:column; }
+.site-section[data-section=cta] .site-button { background:var(--site-bg); border-color:var(--site-bg); color:var(--site-text); }
+.site-section[data-section=footer] { border-top:1px solid color-mix(in srgb,var(--site-text) 12%,transparent); padding-bottom:2rem!important; padding-top:2rem!important; }
+
+/* Mirada de reserva por plantilla. */
+.preview-device[data-shadow=soft] .content-card { box-shadow:0 12px 30px #171b2d17; }
+.preview-device[data-shadow=strong] .content-card { box-shadow:7px 8px 0 color-mix(in srgb,var(--site-primary) 30%,transparent); }
+.preview-device[data-template=glass] .site-section:not([data-section=cta]):not([data-variant]) { background:color-mix(in srgb,#fff 32%,transparent); backdrop-filter:blur(18px); border:1px solid color-mix(in srgb,#fff 55%,transparent); }
+.preview-device[data-template=clay] .content-card { border:0; box-shadow:inset 5px 5px 12px #ffffffa6,8px 9px 20px #6f493e24; }
+.preview-device[data-template=maximal] .site-section[data-section=hero]:not([data-variant]) { background:radial-gradient(circle at 82% 30%,var(--site-secondary) 0 17%,transparent 17%),var(--site-bg); }
+.preview-device[data-template=brutal] .site-section:not([data-variant]) { border-bottom:3px solid var(--site-text); }
+.preview-device[data-template=brutal] .content-card { border:3px solid var(--site-text); border-radius:0; }
+.preview-device[data-template=liquid] { background:radial-gradient(circle at 18% 15%,color-mix(in srgb,var(--site-secondary) 45%,transparent),transparent 25%),radial-gradient(circle at 85% 42%,color-mix(in srgb,var(--site-primary) 35%,transparent),transparent 30%),var(--site-bg); }
+.preview-device[data-template=bento] .site-section[data-section=services] { background:color-mix(in srgb,var(--site-text) 4%,var(--site-bg)); }
+.preview-device[data-template=spatial] .content-card { background:linear-gradient(145deg,#ffffff17,#ffffff06); }

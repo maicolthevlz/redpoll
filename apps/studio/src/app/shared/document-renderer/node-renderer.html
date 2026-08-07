@@ -1,0 +1,337 @@
+<ng-template #box>
+  <div [attr.data-node-id]="editorId()" [attr.data-node-type]="node().type" [attr.data-role]="node().role || null" [attr.data-variant]="node().variant || null" [attr.data-width]="layoutAttrs()['data-width'] ?? null" [attr.data-direction]="layoutAttrs()['data-direction'] ?? null" [attr.data-align]="layoutAttrs()['data-align'] ?? null" [attr.data-justify]="layoutAttrs()['data-justify'] ?? null" [attr.data-wrap]="layoutAttrs()['data-wrap'] ?? null" [attr.data-reverse]="layoutAttrs()['data-reverse'] ?? null" [attr.data-mobile]="layoutAttrs()['data-mobile'] ?? null" [attr.data-ratio]="layoutAttrs()['data-ratio'] ?? null" [attr.data-reverse-mobile]="layoutAttrs()['data-reverse-mobile'] ?? null" [style]="styleVars()">
+    <ng-container *ngTemplateOutlet="kids" />
+  </div>
+</ng-template>
+
+<ng-template #kids>
+  @for (child of children(); track child.id) {
+    <app-node-renderer [node]="child" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" />
+  }
+</ng-template>
+
+<!-- Las piezas de una colección pasan por el filtro; el resto del árbol no.
+     Fuera de una colección `filteredChildren()` devuelve los hijos tal cual. -->
+<ng-template #pieces>
+  @for (child of filteredChildren(); track child.id) {
+    <app-node-renderer [node]="child" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" />
+  }
+</ng-template>
+
+@if (!hidden()) {
+  @switch (node().type) {
+
+    <!-- ── Nodos estructurales ─────────────────────────────────────────── -->
+    @case ('section') {
+      <section [attr.id]="$any(node()).anchor || null" [attr.data-node-id]="editorId()" [attr.data-node-type]="node().type" [attr.data-role]="node().role || null" [attr.data-variant]="node().variant || null" [style]="styleVars()">
+        <ng-container *ngTemplateOutlet="kids" />
+      </section>
+    }
+    @case ('card') {
+      <article class="node-card" [attr.data-node-id]="editorId()" [attr.data-node-type]="node().type" [attr.data-role]="node().role || null"
+        [attr.data-preset]="$any(node()).preset || null" [attr.data-orientation]="$any(node()).orientation || 'vertical'"
+        [attr.data-hover]="$any(node()).hover || 'none'" [style]="styleVars()">
+        <ng-container *ngTemplateOutlet="kids" />
+      </article>
+    }
+    @case ('tabs') {
+      <!-- Un `tablist` de verdad: sólo la pestaña activa entra en el orden de
+           tabulación, para que Tab salte al panel en vez de recorrerlas todas. -->
+      <div class="node-tabs" [attr.data-node-id]="editorId()" [style]="styleVars()">
+        <div class="tab-list" role="tablist" [attr.aria-label]="node().name">
+          @for (tab of tabs(); track tab.id; let index = $index) {
+            <button type="button" role="tab" [id]="'tab-' + tab.id"
+              [attr.aria-selected]="index === activeTab()" [attr.aria-controls]="'panel-' + tab.id"
+              [attr.tabindex]="index === activeTab() ? 0 : -1" [disabled]="$any(tab).disabled === true"
+              [class.active]="index === activeTab()" (click)="selectTab(index)" (keydown)="onTabKeydown($event)">{{ $any(tab).label }}</button>
+          }
+        </div>
+        @for (tab of tabs(); track tab.id; let index = $index) {
+          <!-- El panel es enfocable a propósito: es el patrón de WAI-ARIA para
+               un tabpanel cuyo contenido puede no tener nada que reciba foco. -->
+          <div class="tab-panel" role="tabpanel" [id]="'panel-' + tab.id" [attr.aria-labelledby]="'tab-' + tab.id"
+            [hidden]="index !== activeTab()" tabindex="0">
+            @for (child of asStructural(tab).children; track child.id) {
+              <app-node-renderer [node]="child" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" />
+            }
+          </div>
+        }
+      </div>
+    }
+    @case ('accordion') {
+      <div class="node-accordion" [attr.data-node-id]="editorId()" [attr.data-icon]="$any(node()).icon || 'chevron'" [style]="styleVars()">
+        @for (item of accordionItems(); track item.id) {
+          <div class="accordion-item" [class.open]="isOpen(item.id)">
+            <!-- El encabezado es un botón dentro de un `h3`: el botón lo hace
+                 pulsable y el encabezado lo pone en el índice del documento. -->
+            <h3 class="accordion-heading">
+              <button type="button" [id]="'accordion-' + item.id" [attr.aria-expanded]="isOpen(item.id)"
+                [attr.aria-controls]="'region-' + item.id" (click)="toggleItem(item.id)">
+                <span>{{ $any(item).title }}</span>
+                <span class="accordion-mark" aria-hidden="true"></span>
+              </button>
+            </h3>
+            <section class="accordion-region" [id]="'region-' + item.id"
+              [attr.aria-labelledby]="'accordion-' + item.id" [hidden]="!isOpen(item.id)">
+              @for (child of asStructural(item).children; track child.id) {
+                <app-node-renderer [node]="child" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" />
+              }
+            </section>
+          </div>
+        }
+      </div>
+    }
+    @case ('imageCarousel') {
+      <app-node-image-carousel [attr.data-node-id]="editorId()" [style]="styleVars()"
+        [node]="$any(node())" [editing]="isEditor()"
+        [interval]="$any(node()).behaviour?.interval || 0" [autoplay]="$any(node()).behaviour?.autoplay === true"
+        [loop]="$any(node()).behaviour?.loop === true" />
+    }
+    @case ('collection') {
+      <!-- El reparto lo declara la colección; cada pieza sólo se ocupa de sí
+           misma. `list` emite una lista de verdad porque es una serie. -->
+      @if (showFilters()) {
+        <app-collection-filters [attr.data-serie]="node().name" [label]="node().name" [mode]="collectionFilters()?.mode || 'chips'"
+          [categories]="collectionFilters()?.categories || []" [search]="collectionFilters()?.search === true"
+          [allLabel]="collectionFilters()?.allLabel || 'Todo'" [active]="activeCategory()"
+          [query]="searchQuery()" [counts]="filterCounts()"
+          (categoryChange)="setCategory($event)" (queryChange)="setQuery($event)" />
+      }
+      @if (showFilters() && filteredChildren().length === 0) {
+        <!-- Un hueco mudo parece la página rota; se dice qué ha pasado y cómo salir. -->
+        <p class="collection-empty" role="status">
+          Nada coincide con lo que has buscado.
+          <button type="button" (click)="clearFilters()">Quitar los filtros</button>
+        </p>
+      }
+      @if ($any(node()).layout === 'carousel') {
+        <app-node-carousel [attr.data-node-id]="editorId()" [attr.data-layout]="'carousel'" [style]="styleVars()"
+          [label]="node().name" [slidesPerView]="$any(node()).columns || 3">
+          <ng-container *ngTemplateOutlet="pieces" />
+        </app-node-carousel>
+      } @else if ($any(node()).layout === 'list') {
+        <ul class="node-collection" [attr.data-node-id]="editorId()" [attr.data-layout]="collectionLayout()" [style]="styleVars()">
+          @for (child of filteredChildren(); track child.id) {
+            <li><app-node-renderer [node]="child" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" /></li>
+          }
+        </ul>
+      } @else {
+        <div class="node-collection" [attr.data-node-id]="editorId()" [attr.data-layout]="collectionLayout()"
+          [attr.data-columns]="$any(node()).columns || null" [attr.data-featured]="collectionFeatured()" [style]="styleVars()">
+          <ng-container *ngTemplateOutlet="pieces" />
+        </div>
+      }
+    }
+    @case ('slider') {
+      <app-node-carousel class="node-slider" [attr.data-node-id]="editorId()" [style]="styleVars()"
+        [label]="node().name" [slidesPerView]="$any(node()).behaviour?.perView?.desktop || 1"
+        [interval]="$any(node()).behaviour?.interval || 0" [autoplay]="$any(node()).behaviour?.autoplay === true"
+        [loop]="$any(node()).behaviour?.loop === true" [editing]="isEditor()">
+        @for (slide of sliderSlides(); track slide.id) {
+          <article class="node-slider-slide" [attr.data-slide-id]="slide.id" role="group" [attr.aria-label]="slide.name">
+            <app-node-renderer [node]="slide" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" />
+          </article>
+        }
+      </app-node-carousel>
+    }
+    @case ('timeline') {
+      <div class="node-timeline" [attr.data-node-id]="editorId()" [attr.data-variant]="$any(node()).variant || 'vertical'" [style]="styleVars()">
+        <ol class="timeline-list">
+          @for (item of timelineItems(); track item.id; let index = $index) {
+            <li class="timeline-item" [attr.data-index]="index">
+              <article class="timeline-card">
+                <div class="timeline-marker" aria-hidden="true">
+                  @if ($any(node()).variant === 'steps') { {{ index + 1 }} } @else { ● }
+                </div>
+                <div class="timeline-content">
+                  <header class="timeline-header">
+                    @if ($any(item).eyebrow) { <p class="timeline-eyebrow">{{ $any(item).eyebrow }}</p> }
+                    <h3>{{ $any(item).title }}</h3>
+                    @if ($any(item).date) { <p class="timeline-date">{{ $any(item).date }}</p> }
+                  </header>
+                  <div class="timeline-body">
+                    @for (child of asStructural(item).children; track child.id) {
+                      <app-node-renderer [node]="child" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" />
+                    }
+                  </div>
+                </div>
+              </article>
+            </li>
+          }
+        </ol>
+      </div>
+    }
+    @case ('beforeAfter') {
+      <div class="node-before-after" [attr.data-node-id]="editorId()" [attr.data-direction]="$any(node()).direction || 'horizontal'"
+        [style]="styleVars()" [style.--before-after-split]="beforeAfterSplit() + '%'">
+        <div class="before-after-view">
+          <div class="before-after-pane before" [style.clip-path]="'inset(0 ' + (100 - beforeAfterSplit()) + '% 0 0)'">
+            <p class="before-after-label">{{ $any(node()).beforeLabel || 'Antes' }}</p>
+            @if (beforeAfterPanels()[0]) {
+              <app-node-renderer [node]="beforeAfterPanels()[0]!" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" />
+            }
+          </div>
+          <div class="before-after-pane after" [style.clip-path]="'inset(0 0 0 ' + beforeAfterSplit() + '%)'">
+            <p class="before-after-label">{{ $any(node()).afterLabel || 'Después' }}</p>
+            @if (beforeAfterPanels()[1]) {
+              <app-node-renderer [node]="beforeAfterPanels()[1]!" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" />
+            }
+          </div>
+        </div>
+        <label class="before-after-control">
+          <span>Comparar</span>
+          <input type="range" min="0" max="100" [value]="beforeAfterSplit()" (input)="setBeforeAfterSplit($any($event.target).valueAsNumber)">
+        </label>
+      </div>
+    }
+    @case ('modal') {
+      <div class="node-modal" [attr.data-node-id]="editorId()" [attr.data-size]="$any(node()).size || 'wide'" [style]="styleVars()">
+        <button type="button" class="node-modal-trigger" [disabled]="isEditor()" (click)="openModal()">{{ $any(node()).triggerLabel }}</button>
+        @if (modalOpen()) {
+          <div class="node-modal-backdrop" role="presentation" (click)="closeModal()">
+            <section class="node-modal-dialog" role="dialog" aria-modal="true" [attr.aria-labelledby]="modalTitleId()"
+              cdkTrapFocus cdkTrapFocusAutoCapture (click)="$event.stopPropagation()" (keydown.escape)="closeModal()">
+              <header class="node-modal-header">
+                <h3 [id]="modalTitleId()">{{ $any(node()).title }}</h3>
+                <button type="button" class="node-modal-close" autofocus aria-label="Cerrar modal" (click)="closeModal()">×</button>
+              </header>
+              <div class="node-modal-body">
+                @for (child of children(); track child.id) {
+                  <app-node-renderer [node]="child" [mode]="mode()" [pageSlugs]="pageSlugs()" [headingFloor]="childFloor()" />
+                }
+              </div>
+            </section>
+          </div>
+        }
+      </div>
+    }
+    @case ('stack') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('container') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('row') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('grid') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('columns') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('column') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('group') { <ng-container *ngTemplateOutlet="box" /> }
+
+    <!-- ── Nodos de contenido ──────────────────────────────────────────── -->
+    @case ('heading') {
+      @switch (headingLevel()) {
+        @case (1) { <h1 [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">{{ $any(node()).text }}</h1> }
+        @case (2) { <h2 [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">{{ $any(node()).text }}</h2> }
+        @case (3) { <h3 [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">{{ $any(node()).text }}</h3> }
+        @case (4) { <h4 [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">{{ $any(node()).text }}</h4> }
+        @case (5) { <h5 [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">{{ $any(node()).text }}</h5> }
+        @default { <h6 [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">{{ $any(node()).text }}</h6> }
+      }
+    }
+    @case ('paragraph') {
+      <p [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">{{ $any(node()).text }}</p>
+    }
+    @case ('richText') {
+      <!-- Cada fragmento se interpola por separado: no hay HTML libre en juego. -->
+      <p [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">@for (span of $any(node()).spans; track $index) {
+        @if (span.link && href(span)) { <a [attr.href]="href(span)" [attr.rel]="rel(span)" [attr.target]="target(span)">{{ span.text }}</a> }
+        @else if (span.bold) { <strong>{{ span.text }}</strong> }
+        @else if (span.italic) { <em>{{ span.text }}</em> }
+        @else { {{ span.text }} }
+      }</p>
+    }
+    @case ('image') {
+      <!-- Con pie de foto va en `figure`: un texto suelto debajo no queda
+           asociado a la imagen para quien no la ve. -->
+      @if (href(node()); as target) {
+        <a class="node-image-link" [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()"
+          [attr.href]="target" [attr.rel]="rel(node())" [attr.target]="this.target(node())">
+          <ng-container *ngTemplateOutlet="picture" />
+        </a>
+      } @else {
+        <ng-container *ngTemplateOutlet="picture" />
+      }
+      <ng-template #picture>
+        <app-media-image [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()"
+          [assetId]="$any(node()).assetId" [alt]="$any(node()).alt" [decorative]="$any(node()).decorative === true"
+          [caption]="$any(node()).caption || ''" [fit]="imageFit()"
+          [focalX]="$any(node()).focalX ?? null" [focalY]="$any(node()).focalY ?? null"
+          [ratio]="$any(node()).ratio ?? null" [customRatio]="$any(node()).customRatio ?? null"
+          [maxWidth]="$any(node()).maxWidth ?? 0" [height]="$any(node()).height ?? 0"
+          [opacity]="$any(node()).opacity ?? 1" [editable]="isEditor()" />
+      </ng-template>
+    }
+    @case ('button') {
+      <!-- Con destino es un enlace; sin destino, un botón. Nunca un enlace sin href. -->
+      @if (href(node()); as target) {
+        <a class="node-button" [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [attr.data-emphasis]="$any(node()).emphasis" [style]="styleVars()"
+          [attr.href]="target" [attr.rel]="rel(node())" [attr.target]="this.target(node())">{{ $any(node()).label }}</a>
+      } @else {
+        <button class="node-button" type="button" [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [attr.data-emphasis]="$any(node()).emphasis" [style]="styleVars()">{{ $any(node()).label }}</button>
+      }
+    }
+    @case ('link') {
+      @if (href(node()); as target) {
+        <a class="node-link" [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()"
+          [attr.href]="target" [attr.rel]="rel(node())" [attr.target]="this.target(node())">{{ $any(node()).label }}</a>
+      } @else {
+        <span class="node-link" [attr.data-node-id]="editorId()" [style]="styleVars()">{{ $any(node()).label }}</span>
+      }
+    }
+    @case ('icon') {
+      <span class="node-icon" aria-hidden="true" [attr.data-node-id]="editorId()" [attr.data-icon]="$any(node()).icon" [style]="styleVars()"></span>
+    }
+    @case ('badge') {
+      <span class="node-badge" [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">{{ $any(node()).text }}</span>
+    }
+    @case ('list') {
+      @if ($any(node()).ordered) {
+        <ol [attr.data-node-id]="editorId()" [style]="styleVars()">@for (item of $any(node()).items; track $index) { <li>{{ item }}</li> }</ol>
+      } @else {
+        <ul [attr.data-node-id]="editorId()" [style]="styleVars()">@for (item of $any(node()).items; track $index) { <li>{{ item }}</li> }</ul>
+      }
+    }
+    @case ('quote') {
+      <blockquote [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()">
+        <p>{{ $any(node()).text }}</p>
+        @if ($any(node()).attribution) { <cite>{{ $any(node()).attribution }}</cite> }
+      </blockquote>
+    }
+    @case ('stat') {
+      <p class="node-stat node-stat-animated" [attr.data-node-id]="editorId()" [style]="styleVars()" aria-live="off">
+        <strong>{{ statDisplay() || $any(node()).value }}</strong><span>{{ $any(node()).label }}</span>
+      </p>
+    }
+    @case ('socialLinks') {
+      <ul class="node-social" [attr.data-node-id]="editorId()" [style]="styleVars()">@for (item of $any(node()).links; track $index) {
+        <li><a [attr.href]="item.href" rel="noopener noreferrer">{{ item.network }}</a></li>
+      }</ul>
+    }
+    @case ('video') {
+      <app-media-video [attr.data-node-id]="editorId()" [attr.data-role]="node().role || null" [style]="styleVars()"
+        [assetId]="$any(node()).assetId" [posterAssetId]="$any(node()).posterAssetId ?? null" [label]="node().name" [showFallback]="isEditor()" />
+    }
+    @case ('form') {
+      <form class="node-form" [attr.data-node-id]="editorId()" [style]="styleVars()" (submit)="$event.preventDefault()">
+        @for (field of $any(node()).fields; track field.name) {
+          <label>{{ field.label }}
+            @if (field.kind === 'textarea') { <textarea [attr.name]="field.name" [attr.required]="field.required || null"></textarea> }
+            @else { <input [attr.type]="field.kind" [attr.name]="field.name" [attr.required]="field.required || null"> }
+          </label>
+        }
+        <button type="submit">{{ $any(node()).submitLabel }}</button>
+      </form>
+    }
+
+    <!-- ── Interactivos: el contenido se muestra; el comportamiento aún no. -->
+    @case ('carousel') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('gallery') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('tabs') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('accordion') { <ng-container *ngTemplateOutlet="box" /> }
+    @case ('modal') { <ng-container *ngTemplateOutlet="box" /> }
+
+    <!-- ── Desconocido ─────────────────────────────────────────────────── -->
+    @default {
+      @if (isEditor()) {
+        <!-- Discreto pero visible: el editor avisa, el sitio publicado no. -->
+        <div class="node-unknown" [attr.data-node-id]="editorId()" role="note">Elemento no reconocido: {{ node().type }}</div>
+      }
+    }
+  }
+}

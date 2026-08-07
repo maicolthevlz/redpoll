@@ -1,0 +1,45 @@
+@if (template(); as item) {
+  @let hero = section('hero');
+  @let feature = section(item.id === 'maximal' || item.id === 'clay' ? 'products' : item.id === 'brutal' ? 'services' : 'features');
+  <article class="template-card"
+    [attr.data-template]="item.id"
+    [style.--template-primary]="item.theme.primary"
+    [style.--template-secondary]="item.theme.secondary"
+    [style.--template-bg]="item.theme.background"
+    [style.--template-text]="item.theme.text"
+    [style.--template-radius.px]="item.theme.radius">
+    <div class="site-thumbnail" aria-hidden="true">
+      <div class="mini-nav"><strong>{{ item.name }}</strong><i></i><i></i><span></span></div>
+      <div class="mini-hero">
+        <small>{{ hero?.content?.[0] }}</small>
+        <b>{{ hero?.content?.[1] }}</b>
+        <p>{{ hero?.content?.[2] }}</p>
+        <button tabindex="-1">{{ hero?.content?.[3]?.split('·')?.[0] }}</button>
+      </div>
+      <div class="mini-content">
+        <strong>{{ feature?.content?.[0] }}</strong>
+        <div><span>{{ feature?.content?.[1] }}</span><span>{{ feature?.content?.[2] }}</span><span>{{ feature?.content?.[3] }}</span></div>
+      </div>
+      <i class="visual-orb orb-one"></i><i class="visual-orb orb-two"></i>
+    </div>
+
+    <div class="template-body">
+      <div class="template-meta">
+        <span>{{ item.category }}</span>
+        <div class="palette" aria-label="Paleta de la plantilla">
+          <i [style.background]="item.theme.primary"></i>
+          <i [style.background]="item.theme.secondary"></i>
+          <i [style.background]="item.theme.background"></i>
+        </div>
+      </div>
+      <h3>{{ item.name }}</h3>
+      <p>{{ item.description }}</p>
+      <span class="style-tag">{{ item.style }}</span>
+    </div>
+
+    <footer>
+      <button class="secondary" type="button" (click)="previewed.emit()">Ver ejemplo</button>
+      <button class="primary" type="button" (click)="chosen.emit()">Usar plantilla</button>
+    </footer>
+  </article>
+}

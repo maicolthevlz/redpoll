@@ -1,0 +1,54 @@
+# Dependencias
+**/node_modules/
+
+# Compilados y salidas de build
+**/dist/
+**/.angular/
+**/out-tsc/
+**/bin/
+**/obj/
+
+# Cobertura y resultados de pruebas (incluidas las capturas de los recorridos
+# de navegador: se regeneran con `npm run test:templates` y equivalentes)
+**/coverage/
+**/test-results/
+
+# Secretos y configuración local. El repositorio no debe contener ninguno; los
+# archivos de ejemplo (`.env.example`) sí se versionan.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+appsettings.*.local.json
+
+# Grafo de conocimiento: salida regenerable con `graphify . --update`.
+# Se conservan el informe legible, el grafo y su manifiesto porque
+# `docs/prompts/00-REDPOLL-BASE.md` obliga a consultarlos antes de trabajar.
+graphify-out/*
+!graphify-out/GRAPH_REPORT.md
+!graphify-out/graph.json
+!graphify-out/manifest.json
+
+# Almacén local de la API en desarrollo. Es estado de ejecución (los sitios que
+# se crean al probar), no semilla ni código: versionarlo haría que cada arranque
+# ensuciara el diff. El archivo se conserva en disco; sólo deja de versionarse.
+apps/api/App_Data/sites.json
+
+# Registros y temporales
+*.log
+*.tmp
+*.temp
+*.bak
+*~
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vs/
+.idea/
+*.swp
+*.user
+*.suo

@@ -1,0 +1,4 @@
+/* El renderer no aporta apariencia propia: la composición vive en la capa
+ * compartida `_site-compositions.scss` y el aspecto base de los bloques en la
+ * hoja del sitio. Aquí sólo se garantiza que la raíz no imponga altura. */
+:host { display:block; }

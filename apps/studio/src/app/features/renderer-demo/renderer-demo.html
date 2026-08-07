@@ -1,0 +1,30 @@
+<section class="demo-shell" [attr.data-demo-mode]="mode()">
+  <header class="demo-hero">
+    <div class="demo-copy">
+      <span class="demo-kicker">Bloque 09</span>
+      <h1>Componentes interactivos</h1>
+      <p>Una sola pagina para probar carruseles, slider, tabs, accordion, timeline, before/after, modal, lightbox y contadores en preview y editor.</p>
+    </div>
+    <div class="demo-bar">
+      <div class="demo-group" role="group" aria-label="Modo">
+        <button type="button" [class.active]="mode() === 'preview'" (click)="mode.set('preview')">Preview</button>
+        <button type="button" [class.active]="mode() === 'editor'" (click)="mode.set('editor')">Editor</button>
+      </div>
+      <p class="demo-note">El estado de ejecucion vive en runtime. El documento solo conserva contenido y configuracion.</p>
+    </div>
+  </header>
+
+  <div class="demo-grid">
+    @for (pane of panes; track pane.id) {
+      <article class="demo-pane" [attr.data-device]="pane.device">
+        <header class="demo-pane-head">
+          <strong>{{ pane.label }}</strong>
+          <small>Vista {{ pane.device }}</small>
+        </header>
+        <div class="demo-stage" [class.narrow]="pane.device === 'mobile'">
+          <app-site-document-renderer [document]="document" [mode]="mode()" [device]="pane.device" />
+        </div>
+      </article>
+    }
+  </div>
+</section>

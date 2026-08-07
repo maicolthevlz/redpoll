@@ -1,0 +1,46 @@
+{
+  "name": "studio",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "serve:dist": "node scripts/serve-dist.mjs",
+    "build:content-packs": "node scripts/build-content-pack-media.mjs",
+    "test:browser": "node scripts/browser-smoke.mjs",
+    "test:v3-bridge": "node scripts/v3-bridge-browser.mjs",
+    "test:media": "node scripts/media-browser.mjs",
+    "test:experience": "node scripts/experience-browser.mjs",
+    "test:editor-surface": "node scripts/editor-surface-browser.mjs",
+    "test:advanced-editor": "node scripts/advanced-editor-browser.mjs",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "test:multipage": "node scripts/multipage-browser.mjs",
+    "test:collections": "node scripts/collections-browser.mjs",
+    "test:theme": "node scripts/theme-browser.mjs",
+    "test:templates": "node scripts/templates-browser.mjs"
+  },
+  "private": true,
+  "packageManager": "npm@11.6.2",
+  "dependencies": {
+    "@angular/cdk": "21.2.14",
+    "@angular/common": "21.2.18",
+    "@angular/compiler": "21.2.18",
+    "@angular/core": "21.2.18",
+    "@angular/forms": "21.2.18",
+    "@angular/platform-browser": "21.2.18",
+    "@angular/router": "21.2.18",
+    "rxjs": "7.8.2",
+    "tslib": "2.8.1"
+  },
+  "devDependencies": {
+    "@angular/build": "21.2.19",
+    "@angular/cli": "21.2.19",
+    "@angular/compiler-cli": "21.2.18",
+    "@rollup/rollup-win32-x64-msvc": "^4.62.3",
+    "jsdom": "28.1.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3",
+    "vitest": "4.1.10"
+  }
+}

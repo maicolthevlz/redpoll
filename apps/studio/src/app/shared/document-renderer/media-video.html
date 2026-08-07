@@ -1,0 +1,7 @@
+@if (asset(); as source) {
+  <video class="node-video" controls preload="metadata"
+    [attr.src]="source.url" [attr.poster]="poster()?.url ?? null" [attr.aria-label]="label() || source.alt || null"></video>
+} @else if (showFallback()) {
+  <!-- Aviso comprensible sólo en el editor: el sitio publicado no muestra huecos. -->
+  <p class="video-fallback" role="note">{{ missing() ? 'Este video todavía no tiene un archivo asignado.' : 'El video ya no está disponible.' }}</p>
+}

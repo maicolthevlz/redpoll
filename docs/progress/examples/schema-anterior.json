@@ -1,0 +1,86 @@
+{
+  "id": "site-1",
+  "name": "Fuego y Sal",
+  "schemaVersion": 6,
+  "templateId": "maximal",
+  "theme": {
+    "primary": "#e52c4f",
+    "secondary": "#ffd21f",
+    "background": "#fff3df",
+    "text": "#2b174f",
+    "font": "Georgia",
+    "radius": 18,
+    "buttonStyle": "pill",
+    "shadow": "strong",
+    "spacing": "airy"
+  },
+  "homePageId": "page-1",
+  "updatedAt": "2026-08-01T10:00:00.000Z",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Inicio",
+      "slug": "/",
+      "sections": [
+        {
+          "id": "sec-1",
+          "name": "Hero",
+          "type": "hero",
+          "variant": "hero-restaurant",
+          "blocks": [
+            {
+              "id": "b-1",
+              "type": "heading",
+              "content": "Sabor que se siente",
+              "role": "title",
+              "style": {
+                "alignment": "left",
+                "textColor": "",
+                "backgroundColor": "",
+                "size": "medium",
+                "padding": 0,
+                "margin": 0,
+                "border": false,
+                "radius": 0,
+                "width": "full",
+                "link": "#",
+                "alt": "",
+                "bold": true,
+                "italic": false,
+                "imageFit": "cover",
+                "imagePosition": "center",
+                "imageAspectRatio": "16:9",
+                "imageShadow": "none"
+              }
+            },
+            {
+              "id": "b-2",
+              "type": "button-group",
+              "content": "Ver menú · Reservar mesa",
+              "role": "actions",
+              "style": {
+                "alignment": "left",
+                "textColor": "",
+                "backgroundColor": "",
+                "size": "medium",
+                "padding": 0,
+                "margin": 0,
+                "border": false,
+                "radius": 0,
+                "width": "full",
+                "link": "#",
+                "alt": "",
+                "bold": false,
+                "italic": false,
+                "imageFit": "cover",
+                "imagePosition": "center",
+                "imageAspectRatio": "16:9",
+                "imageShadow": "none"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

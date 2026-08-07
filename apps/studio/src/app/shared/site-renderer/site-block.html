@@ -1,0 +1,25 @@
+@switch (block().type) {
+  @case ('heading') { <h1>{{ block().content }}</h1> }
+  @case ('subheading') { <h2>{{ block().content }}</h2> }
+  @case ('text') { <p>{{ block().content }}</p> }
+  @case ('image') {
+    <div class="image-visual"><app-media-image [assetId]="$any(block()).assetId" [alt]="block().style.alt" [fit]="block().style.imageFit" [position]="block().style.imagePosition" [aspectRatio]="block().style.imageAspectRatio" [shadow]="block().style.imageShadow" [radius]="block().style.radius" [width]="$any(block()).assetWidth" [height]="$any(block()).assetHeight" [priority]="priority()" /></div>
+  }
+  @case ('button') { <span class="site-button" [style.background-color]="block().style.backgroundColor || null" [style.border-color]="block().style.backgroundColor || null" [style.border-radius.px]="block().style.radius">{{ block().content }}</span> }
+  @case ('button-group') { <div class="button-group"><span class="site-button">{{ primaryAction() }}</span><span class="site-button secondary">{{ secondaryAction() }}</span></div> }
+  @case ('card') { @if (card(); as item) { <div class="content-card">@if (item.eyebrow) { <small>{{ item.eyebrow }}</small> }<strong>{{ item.content }}</strong>@if (item.body) { <p>{{ item.body }}</p> }</div> } }
+  @case ('icon') { <span class="large-icon">{{ block().content }}</span> }
+  @case ('badge') { <span class="site-badge">{{ block().content }}</span> }
+  @case ('list') { <div class="site-list direct-list">{{ block().content }}</div> }
+  @case ('divider') { <hr> }
+  @case ('spacer') { <div class="spacer-visual"><span>Espacio</span></div> }
+  @case ('container') {
+    <div class="container-visual">@for (nested of containerSlot(); track nested.id) { <app-site-block [block]="nested" /> }</div>
+  }
+  @case ('columns') {
+    <div class="columns-visual">@for (slot of slots(); track $index) { <div class="nested-drop-zone">@for (nested of slot; track nested.id) { <app-site-block [block]="nested" /> }</div> }</div>
+  }
+  @case ('gallery') {
+    <div class="gallery-visual" [style.--gallery-columns]="$any(block()).columns">@for (assetId of $any(block()).assetIds; track assetId) { <app-media-image [assetId]="assetId" aspectRatio="1:1" fit="cover" position="center" [radius]="block().style.radius" [shadow]="block().style.imageShadow" /> }</div>
+  }
+}

@@ -1,0 +1,486 @@
+/* El renderer no impone apariencia de plantilla: sólo traduce el estilo tipado
+ * de cada nodo a propiedades reales. La identidad visual llega por tokens. */
+:host { display:contents; }
+
+/* ── Las variables de caja no se heredan ──────────────────────────────────────
+ *
+ * Una propiedad personalizada se hereda por omisión, así que `--node-pad-block`
+ * declarado en una sección llegaba intacto a su contenedor, a su rejilla y a
+ * cada tarjeta: la regla `padding-block: var(--node-pad-block, 0)` nunca veía su
+ * valor de reserva y **cada nivel volvía a aplicar el relleno del ancestro**. Una
+ * cabecera con `padY: lg` medía quinientos píxeles en vez de ochenta.
+ *
+ * Registrarlas con `inherits: false` hace que un nodo que no declara la suya
+ * caiga en el valor de reserva, que es lo que la regla siempre quiso decir. Con
+ * sintaxis universal y sin `initial-value`, ese descendiente hereda el valor
+ * garantizado-inválido y `var()` usa la reserva.
+ *
+ * Se dejan heredables a propósito el color, el tamaño y el peso tipográficos:
+ * ahí la cascada es la que espera cualquiera que escriba CSS, y es lo que
+ * permite que una sección fije el tono de todo su texto.
+ */
+@property --node-pad-block { syntax: '*'; inherits: false; }
+@property --node-pad-inline { syntax: '*'; inherits: false; }
+@property --node-margin-block { syntax: '*'; inherits: false; }
+@property --node-gap { syntax: '*'; inherits: false; }
+@property --node-radius { syntax: '*'; inherits: false; }
+@property --node-border { syntax: '*'; inherits: false; }
+@property --node-bg { syntax: '*'; inherits: false; }
+@property --node-shadow { syntax: '*'; inherits: false; }
+@property --node-columns { syntax: '*'; inherits: false; }
+
+[data-node-type] { margin-block:var(--node-margin-block,0); padding-block:var(--node-pad-block,0); padding-inline:var(--node-pad-inline,0); }
+
+/* ── Container: sólo tres anchos, ninguno arbitrario ───────────────────────── */
+[data-node-type='container'] { margin-inline:auto; width:100%; }
+[data-node-type='container'][data-width='full'] { max-width:none; padding-inline:var(--node-pad-inline,0); }
+[data-node-type='container'][data-width='contained'] { max-width:72rem; padding-inline:var(--node-pad-inline,var(--site-space-lg)); }
+[data-node-type='container'][data-width='wide'] { max-width:88rem; padding-inline:var(--node-pad-inline,var(--site-space-lg)); }
+[data-node-type='container'][data-width='narrow'] { max-width:44rem; padding-inline:var(--node-pad-inline,var(--site-space-lg)); }
+
+/* ── Stack y Row: misma implementación, distinta intención ─────────────────── */
+[data-node-type='stack'],[data-node-type='row'] { display:flex; gap:var(--node-gap,var(--site-space-sm)); }
+[data-direction='vertical'] { flex-direction:column; }
+[data-direction='horizontal'] { flex-direction:row; }
+[data-direction='vertical'][data-reverse='true'] { flex-direction:column-reverse; }
+[data-direction='horizontal'][data-reverse='true'] { flex-direction:row-reverse; }
+[data-wrap='true'] { flex-wrap:wrap; }
+[data-node-type='stack'][data-align='start'],[data-node-type='row'][data-align='start'] { align-items:flex-start; }
+[data-node-type='stack'][data-align='center'],[data-node-type='row'][data-align='center'] { align-items:center; }
+[data-node-type='stack'][data-align='end'],[data-node-type='row'][data-align='end'] { align-items:flex-end; }
+[data-node-type='stack'][data-align='stretch'],[data-node-type='row'][data-align='stretch'] { align-items:stretch; }
+[data-justify='start'] { justify-content:flex-start; }
+[data-justify='center'] { justify-content:center; }
+[data-justify='end'] { justify-content:flex-end; }
+[data-justify='between'] { justify-content:space-between; }
+[data-justify='around'] { justify-content:space-around; }
+
+/* ── Grid: columnas por ancho, sin plantillas libres ───────────────────────── */
+[data-node-type='grid'] { display:grid; gap:var(--node-gap,var(--site-space-md)); grid-template-columns:repeat(var(--grid-desktop,3),minmax(0,1fr)); }
+[data-node-type='grid'][data-align='start'] { align-items:start; }
+[data-node-type='grid'][data-align='center'] { align-items:center; }
+[data-node-type='grid'][data-align='stretch'] { align-items:stretch; }
+
+/* ── Columns: el reparto sale de la proporción cerrada ─────────────────────── */
+[data-node-type='columns'] { display:grid; gap:var(--node-gap,var(--site-space-md)); grid-template-columns:var(--columns-template,1fr 1fr); }
+[data-node-type='columns'][data-align='start'] { align-items:start; }
+[data-node-type='columns'][data-align='center'] { align-items:center; }
+[data-node-type='columns'][data-align='stretch'] { align-items:stretch; }
+[data-node-type='column'] { min-width:0; }
+[data-node-type='column'][data-align='center'] { text-align:center; }
+[data-node-type='column'][data-align='end'] { text-align:end; }
+[data-node-type='card'] {
+  background:var(--node-bg,var(--site-surface-base,transparent));
+  border:var(--node-border,var(--site-border-hairline));
+  border-radius:var(--node-radius,var(--site-radius-md));
+  box-shadow:var(--node-shadow,var(--site-shadow-soft));
+  padding:var(--node-pad-block,var(--site-space-md)) var(--node-pad-inline,var(--site-space-md));
+}
+
+.node-button {
+  border:0;
+  border-radius:var(--node-radius,var(--site-radius-pill));
+  cursor:pointer;
+  display:inline-block;
+  font:inherit;
+  padding:.8rem 1.2rem;
+  text-decoration:none;
+}
+.node-button[data-emphasis='primary'] { background:var(--site-primary); color:var(--site-on-primary,#fff); }
+.node-button[data-emphasis='secondary'] { background:var(--site-surface-subtle,transparent); box-shadow:inset 0 0 0 1px var(--site-primary); color:var(--site-primary); }
+.node-button[data-emphasis='ghost'] { background:transparent; color:var(--site-primary); }
+
+.node-badge { background:var(--site-surface-subtle,transparent); border-radius:var(--site-radius-pill); display:inline-block; font-size:var(--site-text-xs); letter-spacing:.1em; padding:.4rem .7rem; }
+.node-stat { display:flex; flex-direction:column; }
+.node-stat strong { font-size:var(--site-text-3xl); }
+.node-social { display:flex; gap:.8rem; list-style:none; margin:0; padding:0; }
+.node-form label { display:block; }
+.node-video { max-width:100%; }
+
+.node-unknown { background:color-mix(in srgb,#d97706 12%,transparent); border:1px dashed #d97706; border-radius:6px; color:#92400e; font-size:.72rem; padding:.5rem .7rem; }
+
+/* ── Intención responsive ─────────────────────────────────────────────────────
+ *
+ * Se usa  y no un selector con ancestro : la
+ * encapsulación de Angular añade el atributo de contenido a cada compuesto, así
+ * que un ancestro de otro componente nunca casa. La consulta de contenedor
+ * atraviesa esa frontera y además responde al ancho real de render, no a una
+ * clase — el layout cambia de composición aunque el sitio se muestre embebido.
+ */
+@container (max-width: 640px) {
+  [data-node-type='grid'] { grid-template-columns:repeat(var(--grid-mobile,1),minmax(0,1fr)); }
+  [data-node-type='columns'][data-mobile='stack'] { grid-template-columns:minmax(0,1fr); }
+  [data-node-type='columns'][data-mobile='stack'][data-reverse-mobile='true'] { direction:rtl; }
+  [data-node-type='columns'][data-mobile='stack'][data-reverse-mobile='true'] > * { direction:ltr; }
+  [data-direction='horizontal'][data-mobile='stack'] { align-items:flex-start; flex-direction:column; }
+  [data-direction='horizontal'][data-mobile='wrap'] { flex-wrap:wrap; }
+  [data-node-type='container'] { padding-inline:var(--site-space-md); }
+}
+
+@container (min-width: 641px) and (max-width: 1024px) {
+  [data-node-type='grid'] { grid-template-columns:repeat(var(--grid-tablet,2),minmax(0,1fr)); }
+  [data-node-type='columns'][data-ratio='25-25-25-25'] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+/* ── Tarjetas y colecciones ────────────────────────────────────────────────
+ *
+ * El reparto lo declara la colección y la tarjeta sólo se ocupa de sí misma.
+ * Los cinco layouts son cerrados: el usuario elige entre disposiciones que
+ * sabemos dibujar en los tres anchos, y ninguna admite CSS libre.
+ */
+.node-collection { display:grid; gap:clamp(.8rem,2cqi,1.5rem); }
+.node-collection[data-layout='list'] { grid-template-columns:minmax(0,1fr); list-style:none; margin:0; padding:0; }
+.node-collection[data-layout='grid'] { grid-template-columns:repeat(3,1fr); }
+.node-collection[data-layout='grid'][data-columns='2'] { grid-template-columns:repeat(2,1fr); }
+.node-collection[data-layout='grid'][data-columns='4'] { grid-template-columns:repeat(4,1fr); }
+
+/* Horizontal se desplaza en vez de apilarse: es una fila que se recorre. */
+.node-collection[data-layout='horizontal'] { grid-auto-columns:minmax(240px,1fr); grid-auto-flow:column; overflow-x:auto; scroll-snap-type:x proximity; }
+.node-collection[data-layout='horizontal'] > * { scroll-snap-align:start; }
+
+/* Destacado + secundarios: la primera pieza manda y el resto acompaña. */
+.node-collection[data-layout='featured'] { grid-template-columns:repeat(3,1fr); }
+.node-collection[data-layout='featured'] > :first-child { grid-column:1/-1; }
+
+.node-card { display:flex; flex-direction:column; gap:.45rem; min-width:0; }
+.node-card[data-orientation='horizontal'] { align-items:center; display:grid; gap:.45rem clamp(.8rem,2cqi,1.4rem); grid-template-columns:auto minmax(0,1fr); }
+.node-card[data-orientation='horizontal'] [data-role='media'] { grid-row:1/-1; }
+.node-card[data-hover='lift'] { transition:transform var(--rp-motion-fast,.15s) ease, box-shadow var(--rp-motion-fast,.15s) ease; }
+.node-card[data-hover='lift']:hover { box-shadow:0 10px 26px #171b2d1f; transform:translateY(-3px); }
+.node-card[data-hover='outline'] { transition:box-shadow var(--rp-motion-fast,.15s) ease; }
+.node-card[data-hover='outline']:hover { box-shadow:inset 0 0 0 2px var(--site-primary); }
+
+/* Responsive: en móvil toda colección cae a una columna salvo la horizontal,
+ * que sigue siendo una fila porque para eso se eligió. */
+@media (max-width:600px) {
+  .node-collection[data-layout='grid'],
+  .node-collection[data-layout='grid'][data-columns='2'],
+  .node-collection[data-layout='grid'][data-columns='4'],
+  .node-collection[data-layout='featured'] { grid-template-columns:minmax(0,1fr); }
+  .node-collection[data-layout='featured'] > :first-child { grid-column:1; }
+  .node-card[data-orientation='horizontal'] { grid-template-columns:minmax(0,1fr); }
+}
+@media (min-width:601px) and (max-width:1024px) {
+  .node-collection[data-layout='grid'],
+  .node-collection[data-layout='grid'][data-columns='4'] { grid-template-columns:repeat(2,1fr); }
+  .node-collection[data-layout='featured'] { grid-template-columns:repeat(2,1fr); }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .node-card[data-hover='lift'] { transition:none; }
+  .node-card[data-hover='lift']:hover { transform:none; }
+}
+
+/* ── Pestañas ──────────────────────────────────────────────────────────────
+ *
+ * En móvil la tira de pestañas se desplaza en horizontal en vez de partirse en
+ * dos filas: una fila que crece hacia abajo mueve el contenido cada vez que se
+ * cambia de pestaña, y eso desorienta más que tener que deslizar.
+ */
+.node-tabs { display: grid; gap: clamp(.8rem, 2cqi, 1.4rem); }
+.tab-list {
+  border-bottom: 1px solid color-mix(in srgb, var(--site-text, #000) 14%, transparent);
+  display: flex;
+  gap: .25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab-list::-webkit-scrollbar { display: none; }
+.tab-list button {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--site-text, #000);
+  cursor: pointer;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: clamp(.72rem, 1.4cqi, .88rem);
+  font-weight: 650;
+  min-height: 44px;
+  opacity: .68;
+  padding: 0 clamp(.7rem, 2cqi, 1.1rem);
+  white-space: nowrap;
+}
+.tab-list button.active { border-bottom-color: var(--site-primary, #5e5ce6); font-weight: 800; opacity: 1; }
+.tab-list button:disabled { cursor: not-allowed; opacity: .3; }
+.tab-list button:focus-visible { outline: 2px solid var(--site-primary, #5e5ce6); outline-offset: -2px; }
+.tab-panel:focus-visible { outline: 2px solid var(--site-primary, #5e5ce6); outline-offset: 4px; }
+
+/* ── Acordeón ─────────────────────────────────────────────────────────────── */
+.node-accordion { display: grid; }
+.accordion-item { border-bottom: 1px solid color-mix(in srgb, var(--site-text, #000) 14%, transparent); }
+.accordion-heading { margin: 0; }
+.accordion-heading button {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  font: inherit;
+  font-size: clamp(.85rem, 1.7cqi, 1.05rem);
+  font-weight: 700;
+  gap: 1rem;
+  justify-content: space-between;
+  min-height: 56px;
+  padding: .9rem 0;
+  text-align: left;
+  width: 100%;
+}
+.accordion-heading button:focus-visible { outline: 2px solid var(--site-primary, #5e5ce6); outline-offset: -2px; }
+
+/* La marca dice el estado sin texto: gira al abrir, o cambia de signo. */
+.accordion-mark { color: var(--site-primary, #5e5ce6); flex: 0 0 auto; font-size: 1.1rem; transition: transform .18s ease; }
+.node-accordion[data-icon='chevron'] .accordion-mark::before { content: '⌄'; }
+.node-accordion[data-icon='plus'] .accordion-mark::before { content: '+'; }
+.accordion-item.open .accordion-mark { transform: rotate(180deg); }
+.node-accordion[data-icon='plus'] .accordion-item.open .accordion-mark { transform: rotate(45deg); }
+
+.accordion-region { padding-bottom: 1.1rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .accordion-mark { transition: none; }
+}
+
+// Aviso de edición: la pieza que el filtro esconde sigue en la página.
+.collection-filter-note,
+.collection-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  font-size: 0.9375rem;
+
+  button {
+    min-block-size: 2.75rem;
+    padding-inline: 1rem;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+.collection-filter-note {
+  margin-block-end: 1.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  opacity: 0.85;
+}
+
+/* ── Slider ──────────────────────────────────────────────────────────────── */
+.node-slider { display: block; }
+.node-slider-slide { min-width: 0; }
+
+/* ── Timeline ────────────────────────────────────────────────────────────── */
+.node-timeline { display: block; }
+.timeline-list {
+  display: grid;
+  gap: clamp(1rem, 2cqi, 1.6rem);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.timeline-card {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.timeline-marker {
+  align-items: center;
+  background: var(--site-primary, #5e5ce6);
+  border-radius: 999px;
+  color: var(--site-on-primary, #fff);
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: var(--site-text-sm);
+  font-weight: 700;
+  justify-content: center;
+  min-height: 2rem;
+  min-width: 2rem;
+  padding: .25rem .55rem;
+}
+.timeline-content {
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+.timeline-header {
+  display: grid;
+  gap: .25rem;
+}
+.timeline-header h3 { margin: 0; }
+.timeline-eyebrow,
+.timeline-date {
+  color: var(--site-muted, color-mix(in srgb, var(--site-text, #000) 60%, transparent));
+  font-size: var(--site-text-sm);
+  margin: 0;
+}
+.timeline-body { display: grid; gap: .75rem; }
+
+@media (min-width: 960px) {
+  .node-timeline[data-variant='horizontal'] .timeline-list,
+  .node-timeline[data-variant='steps'] .timeline-list,
+  .node-timeline[data-variant='milestones'] .timeline-list {
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+  }
+  .node-timeline[data-variant='horizontal'] .timeline-card,
+  .node-timeline[data-variant='steps'] .timeline-card,
+  .node-timeline[data-variant='milestones'] .timeline-card {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Before / After ─────────────────────────────────────────────────────── */
+.node-before-after { display: grid; gap: 1rem; }
+.before-after-view {
+  display: grid;
+  min-height: 20rem;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid color-mix(in srgb, var(--site-text, #000) 14%, transparent);
+  border-radius: var(--site-radius-lg, 1rem);
+  background: var(--site-background, #fff);
+  isolation: isolate;
+}
+.before-after-pane {
+  align-content: start;
+  display: grid;
+  gap: .75rem;
+  inset: 0;
+  padding: clamp(1rem, 2cqi, 1.4rem);
+  position: absolute;
+}
+.before-after-pane.before { background: color-mix(in srgb, var(--site-background, #fff) 96%, var(--site-text, #000)); }
+.before-after-pane.after { background: color-mix(in srgb, var(--site-primary, #5e5ce6) 7%, var(--site-background, #fff)); }
+.before-after-label {
+  background: color-mix(in srgb, var(--site-background, #fff) 82%, transparent);
+  border-radius: 999px;
+  color: var(--site-text, #000);
+  display: inline-flex;
+  font-size: var(--site-text-xs);
+  font-weight: 700;
+  letter-spacing: .08em;
+  margin: 0;
+  padding: .4rem .7rem;
+  text-transform: uppercase;
+  width: fit-content;
+}
+.before-after-control {
+  display: grid;
+  gap: .35rem;
+  font-size: var(--site-text-sm);
+}
+.before-after-control input[type='range'] { width: 100%; }
+
+/* ── Modal ──────────────────────────────────────────────────────────────── */
+.node-modal { display: grid; gap: 1rem; }
+.node-modal-trigger {
+  align-self: start;
+  border: 0;
+  border-radius: var(--site-radius-pill, 999px);
+  background: var(--site-primary, #5e5ce6);
+  color: var(--site-on-primary, #fff);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: .8rem 1.1rem;
+}
+.node-modal-trigger:disabled { cursor: default; opacity: .6; }
+.node-modal-backdrop {
+  align-items: center;
+  background: color-mix(in srgb, var(--site-text, #000) 66%, transparent);
+  inset: 0;
+  display: grid;
+  justify-items: center;
+  padding: clamp(1rem, 3vw, 3rem);
+  position: fixed;
+  z-index: 50;
+}
+.node-modal-dialog {
+  background: var(--site-background, #fff);
+  border-radius: var(--site-radius-lg, 1rem);
+  box-shadow: var(--site-shadow-strong, 0 24px 60px color-mix(in srgb, #000 26%, transparent));
+  display: grid;
+  gap: 1rem;
+  max-height: min(88vh, 54rem);
+  overflow: auto;
+  padding: clamp(1rem, 2.5vw, 1.5rem);
+  width: min(46rem, 100%);
+}
+.node-modal-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.node-modal-header h3 { margin: 0; }
+.node-modal-close {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  min-height: 44px;
+  justify-content: center;
+  min-width: 44px;
+}
+.node-modal-body { display: grid; gap: 1rem; }
+
+/* ── Counter animation ─────────────────────────────────────────────────── */
+.node-stat-animated strong { font-variant-numeric: tabular-nums; }
+
+/*
+ * Una carta se lee por la derecha: el precio en su columna, alineado con el
+ * nombre. Apilado debajo obliga a bajar la vista una vez por plato para
+ * comparar, que es justo lo que uno hace en una carta.
+ */
+.node-collection[data-layout='list'] .node-card[data-preset='menu'] {
+  align-items:baseline;
+  grid-template-columns:minmax(0,1fr) auto;
+}
+.node-collection[data-layout='list'] .node-card[data-preset='menu'] > [data-role='title'] { grid-column:1; grid-row:1; }
+.node-collection[data-layout='list'] .node-card[data-preset='menu'] > [data-role='body'] { grid-column:1; grid-row:2; }
+.node-collection[data-layout='list'] .node-card[data-preset='menu'] > [data-role='title-accent'] { grid-column:2; grid-row:1; text-align:end; }
+
+
+/* ── Tipografía y enlaces del contenido ───────────────────────────────────────
+ *
+ * Estas reglas estaban declaradas en `site-document-renderer.scss` como
+ * `.site-root h1`, `.site-root p`, `.site-root a`… y **no llegaban a aplicarse**:
+ * los encabezados, párrafos y anclas los emite este componente, y la
+ * encapsulación emulada sella cada selector con el atributo del componente que
+ * declara la hoja. Sin esto, un título de plantilla salía con el tamaño por
+ * omisión del navegador y los enlaces en azul subrayado.
+ *
+ * El tamaño lo manda `--node-size` cuando el nodo declara uno; si no, el escalón
+ * del tema. La plantilla aporta tokens, nunca una hoja propia. */
+
+h1 { font-family:var(--site-font-heading); font-size:var(--node-size,var(--site-text-4xl)); font-weight:var(--node-weight,var(--site-weight-bold)); letter-spacing:-.04em; line-height:1.02; margin:0; }
+h2 { font-family:var(--site-font-heading); font-size:var(--node-size,var(--site-text-2xl)); font-weight:var(--node-weight,var(--site-weight-bold)); letter-spacing:-.03em; line-height:1.1; margin:0; }
+h3 { font-family:var(--site-font-heading); font-size:var(--node-size,var(--site-text-xl)); font-weight:var(--node-weight,var(--site-weight-semibold)); margin:0; }
+h4,h5,h6 { font-family:var(--site-font-heading); font-size:var(--node-size,var(--site-text-lg)); margin:0; }
+p { color:var(--node-color,inherit); font-size:var(--node-size,var(--site-text-md)); line-height:1.6; margin:0; }
+ul,ol { margin:0; padding-inline-start:1.2rem; }
+blockquote { border-inline-start:3px solid var(--site-primary); margin:0; padding-inline-start:var(--site-space-md); }
+cite { display:block; font-size:var(--site-text-sm); font-style:normal; margin-top:.4rem; opacity:.7; }
+img { display:block; max-width:100%; }
+
+/* Un enlace de contenido hereda el color de su contexto —vive tanto sobre fondo
+ * claro como dentro de un pie oscuro— y sólo se subraya al apuntarlo. El nodo
+ * puede imponer su propio color por `--node-color`. */
+.node-link {
+  color:var(--node-color,inherit);
+  font-size:var(--node-size,inherit);
+  text-decoration:none;
+  text-underline-offset:.18em;
+}
+.node-link:hover,.node-link:focus-visible { text-decoration:underline; }

@@ -1,0 +1,35 @@
+@if (template(); as selected) {
+  <div class="template-preview-backdrop" (click)="closed.emit()">
+    <section class="template-preview-dialog" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()" role="dialog" aria-modal="true" [attr.aria-label]="'Ejemplo de ' + selected.name">
+      <header class="preview-toolbar">
+        <button class="back-button" type="button" (click)="closed.emit()"><span aria-hidden="true">←</span> Volver</button>
+        <div class="template-title"><small>{{ selected.category }}</small><strong>{{ selected.name }}</strong></div>
+        <div class="preview-device-toggle" aria-label="Tamaño del ejemplo">
+          <button type="button" [class.active]="device() === 'mobile'" [attr.aria-pressed]="device() === 'mobile'" (click)="device.set('mobile')"><span aria-hidden="true">▯</span><b>Móvil</b></button>
+          <button type="button" [class.active]="device() === 'tablet'" [attr.aria-pressed]="device() === 'tablet'" (click)="device.set('tablet')"><span aria-hidden="true">▭</span><b>Tablet</b></button>
+          <button type="button" [class.active]="device() === 'desktop'" [attr.aria-pressed]="device() === 'desktop'" (click)="device.set('desktop')"><span aria-hidden="true">▰</span><b>Escritorio</b></button>
+        </div>
+        <button class="use-button top-use" type="button" (click)="chosen.emit(selected.id)">Usar plantilla</button>
+        <button class="preview-close" type="button" (click)="closed.emit()" aria-label="Cerrar ejemplo">×</button>
+      </header>
+
+      <div class="template-facts">
+        <span><small>Estilo</small><strong>{{ selected.style }}</strong></span>
+        <span><small>Tipografía</small><strong>{{ selected.theme.font }}</strong></span>
+        <span><small>Secciones</small><strong>{{ selected.starterSections.length }} incluidas</strong></span>
+        <span class="fact-palette"><small>Paleta</small><i [style.background]="selected.theme.primary"></i><i [style.background]="selected.theme.secondary"></i><i [style.background]="selected.theme.background"></i></span>
+      </div>
+
+      <div class="preview-stage">
+        <div class="preview-frame" [class.mobile]="device() === 'mobile'" [class.tablet]="device() === 'tablet'" [class.desktop]="device() === 'desktop'">
+          <app-site-renderer [page]="previewPage()" [theme]="selected.theme" [templateId]="selected.id" [device]="device()" />
+        </div>
+      </div>
+
+      <footer class="preview-footer">
+        <div><strong>Así comenzará tu sitio</strong><small>Todo el contenido mostrado se crea como elementos editables.</small></div>
+        <button class="use-button" type="button" (click)="chosen.emit(selected.id)">Usar {{ selected.name }} <span aria-hidden="true">→</span></button>
+      </footer>
+    </section>
+  </div>
+}

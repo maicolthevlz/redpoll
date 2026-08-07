@@ -1,0 +1,36 @@
+<div class="preview-backdrop" (click)="close()"></div>
+
+<section class="preview-panel" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" role="dialog" aria-modal="true" [attr.aria-label]="'Vista previa de ' + manifest().name">
+  <header class="preview-bar">
+    <div class="preview-identity">
+      <strong>{{ manifest().name }}</strong>
+      <small>{{ manifest().shortDescription }} · {{ total() }} páginas</small>
+    </div>
+
+    <nav class="preview-pages" aria-label="Páginas de la plantilla">
+      @for (page of pages(); track page.id; let index = $index) {
+        <button type="button" [class.active]="currentPageId() === page.id" [attr.aria-current]="currentPageId() === page.id" (click)="selectPage(index)">
+          {{ page.title }}
+        </button>
+      }
+    </nav>
+
+    <div class="preview-tools">
+      <div class="device-switch" role="group" aria-label="Tamaño de pantalla">
+        @for (option of devices; track option.id) {
+          <button type="button" [class.active]="device() === option.id" [attr.aria-pressed]="device() === option.id" [attr.aria-label]="option.label" (click)="selectDevice(option.id)">
+            <span aria-hidden="true">{{ option.icon }}</span>
+          </button>
+        }
+      </div>
+      <button class="primary-button" type="button" (click)="choose()">Usar esta plantilla</button>
+      <button class="icon-button" type="button" aria-label="Cerrar vista previa" (click)="close()">✕</button>
+    </div>
+  </header>
+
+  <div class="preview-stage" [attr.data-device]="device()">
+    <div class="preview-frame">
+      <app-site-document-renderer [document]="document()" mode="preview" [device]="device()" [pageId]="currentPageId()" />
+    </div>
+  </div>
+</section>

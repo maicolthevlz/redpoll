@@ -1,0 +1,23 @@
+/* La barra de un bloque flota FUERA de él, no encima.
+ *
+ * Anclada dentro (`top:8px`), sobre un bloque tan alto como su texto ocupaba el
+ * centro geométrico: medido en navegador, el centro del h1 del hero devolvía el
+ * botón «Editar contenido» en vez del título, así que el doble toque para
+ * editar no tenía dónde aterrizar.
+ *
+ * Una sección sí la aloja dentro: su relleno de 3.2rem deja sitio de sobra y
+ * ahí la barra no compite con ningún contenido.
+ *
+ * `data-placement` lo escribe el componente cuando arriba la recortaría un
+ * ancestro con `overflow:hidden`.
+ */
+:host { display:block; left:var(--rp-space-2); max-width:92vw; position:absolute; top:var(--rp-space-2); width:max-content; z-index:34; }
+:host([data-kind='block']) { bottom:calc(100% + 8px); top:auto; }
+:host([data-kind='block'][data-placement='below']) { bottom:auto; top:calc(100% + 8px); }
+.context-toolbar { align-items:center; background:color-mix(in srgb,var(--rp-surface-inverse) 96%,transparent); border:1px solid color-mix(in srgb,var(--rp-text-on-color) 16%,transparent); border-radius:var(--rp-radius-md); box-shadow:var(--rp-shadow-md); box-sizing:border-box; color:var(--rp-text-on-color); display:flex; gap:var(--rp-space-1); max-width:min(92vw,720px); min-height:var(--rp-context-toolbar-h); overflow-x:auto; padding:var(--rp-space-1); scrollbar-width:none; white-space:nowrap; width:max-content; }
+strong { flex:0 0 auto; font-size:.7rem; padding:0 var(--rp-space-2); }
+button { background:transparent; border:0; border-radius:var(--rp-radius-sm); color:inherit; flex:0 0 auto; font-size:.7rem; font-weight:750; min-height:44px; padding:0 var(--rp-space-3); }
+button:active { background:color-mix(in srgb,var(--rp-text-on-color) 14%,transparent); }
+button:disabled { opacity:.35; }
+.danger { color:color-mix(in srgb,var(--rp-danger) 55%,var(--rp-text-on-color)); }
+@media (max-width:480px) { strong { max-width:105px; overflow:hidden; text-overflow:ellipsis; } button span { display:none; } }

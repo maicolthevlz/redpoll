@@ -1,0 +1,6 @@
+:host { display:block; }
+.device-switcher { background:var(--rp-surface-subtle); border:1px solid var(--rp-border-subtle); border-radius:var(--rp-radius-pill); display:flex; gap:var(--rp-space-1); padding:3px; }
+button { align-items:center; background:transparent; border:0; border-radius:var(--rp-radius-pill); color:var(--rp-text-muted); display:flex; gap:var(--rp-space-1); justify-content:center; min-height:40px; min-width:44px; padding:0 var(--rp-space-3); }
+button.active { background:var(--rp-surface-raised); box-shadow:var(--rp-shadow-sm); color:var(--rp-accent-700); font-weight:850; }
+span { font-size:1.05rem; } em { display:none; font-size:.7rem; font-style:normal; }
+@media (min-width:760px) { em { display:inline; } }

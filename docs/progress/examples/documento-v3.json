@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 7,
+  "id": "site-1",
+  "name": "Fuego y Sal",
+  "slug": "fuego-y-sal",
+  "templateId": "maximal",
+  "createdAt": "2026-08-01T10:00:00.000Z",
+  "updatedAt": "2026-08-01T10:00:00.000Z",
+  "theme": {
+    "primary": "#e52c4f",
+    "secondary": "#ffd21f",
+    "background": "#fff3df",
+    "text": "#2b174f",
+    "font": "Georgia",
+    "radius": 18,
+    "buttonStyle": "pill",
+    "shadow": "strong",
+    "spacing": "airy"
+  },
+  "shell": {},
+  "pages": [
+    {
+      "id": "page-1",
+      "title": "Inicio",
+      "slug": "/",
+      "home": true,
+      "order": 0,
+      "navigation": {
+        "visible": true,
+        "label": "Inicio",
+        "order": 0
+      },
+      "sections": [
+        {
+          "id": "sec-1",
+          "type": "section",
+          "name": "Hero",
+          "variant": "hero-restaurant",
+          "role": "hero",
+          "children": [
+            {
+              "id": "sec-1--container",
+              "type": "container",
+              "name": "Contenido",
+              "children": [
+                {
+                  "id": "b-1",
+                  "name": "heading",
+                  "style": {
+                    "align": "start",
+                    "width": "full",
+                    "spacing": {
+                      "paddingBlock": "none",
+                      "paddingInline": "none",
+                      "marginBlock": "none"
+                    },
+                    "border": {
+                      "style": "none",
+                      "radius": "none"
+                    },
+                    "typography": {
+                      "weight": "bold"
+                    }
+                  },
+                  "role": "title",
+                  "type": "heading",
+                  "text": "Sabor que se siente",
+                  "level": 1
+                },
+                {
+                  "id": "b-2",
+                  "name": "button-group",
+                  "style": {
+                    "align": "start",
+                    "width": "full",
+                    "spacing": {
+                      "paddingBlock": "none",
+                      "paddingInline": "none",
+                      "marginBlock": "none"
+                    },
+                    "border": {
+                      "style": "none",
+                      "radius": "none"
+                    },
+                    "typography": {
+                      "weight": "regular"
+                    }
+                  },
+                  "role": "actions",
+                  "type": "row",
+                  "children": [
+                    {
+                      "id": "b-2--primary",
+                      "type": "button",
+                      "name": "button",
+                      "label": "Ver menú",
+                      "emphasis": "primary",
+                      "link": {
+                        "kind": "none"
+                      }
+                    },
+                    {
+                      "id": "b-2--secondary",
+                      "type": "button",
+                      "name": "button",
+                      "label": "Reservar mesa",
+                      "emphasis": "secondary",
+                      "link": {
+                        "kind": "none"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "assets": [],
+  "settings": {
+    "locale": "es",
+    "navigationFromPages": true
+  }
+}
