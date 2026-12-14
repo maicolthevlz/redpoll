@@ -1,0 +1,135 @@
+import { signal, computed, batch } from '@preact/signals';
+import type { Site, Breakpoint, RNode, Page, Style, Fragment } from '../model/types';
+import { clone, findPage, uid } from '../model/core';
+import { migrate } from '../model/migrate';
+
+/* ---------- Persistencia (IndexedDB con respaldo en memoria) ---------- */
+const DB = 'redpoll'; const VER = 1;
+let dbp: Promise<IDBDatabase | null> | null = null;
+function db(): Promise<IDBDatabase | null> {
+  if (!dbp) dbp = new Promise(res => {
+    try {
+      const r = indexedDB.open(DB, VER);
+      r.onupgradeneeded = () => { const d = r.result; if (!d.objectStoreNames.contains('projects')) d.createObjectStore('projects', { keyPath: 'id' }); if (!d.objectStoreNames.contains('blocks')) d.createObjectStore('blocks', { keyPath: 'id' }); };
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+    } catch { res(null); }
+  });
+  return dbp;
+}
+const mem: Record<string, Map<string, any>> = { projects: new Map(), blocks: new Map() };
+async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest): Promise<T> {
+  const d = await db();
+  if (!d) throw new Error('nodb');
+  return new Promise((res, rej) => { const t = d.transaction(store, mode); const r = fn(t.objectStore(store)); r.onsuccess = () => res(r.result as T); r.onerror = () => rej(r.error); });
+}
+export const storage = {
+  async all(store: 'projects' | 'blocks'): Promise<any[]> { try { return await tx(store, 'readonly', s => s.getAll()); } catch { return [...mem[store].values()]; } },
+  async put(store: 'projects' | 'blocks', v: any) { mem[store].set(v.id, v); try { await tx(store, 'readwrite', s => s.put(v)); } catch {} },
+  async del(store: 'projects' | 'blocks', id: string) { mem[store].delete(id); try { await tx(store, 'readwrite', s => s.delete(id)); } catch {} },
+  async get(store: 'projects' | 'blocks', id: string) { try { return (await tx(store, 'readonly', s => s.get(id))) || mem[store].get(id); } catch { return mem[store].get(id); } }
+};
+
+/* ---------- Estado del editor ---------- */
+export type LeftTab = 'layers' | 'insert' | 'pages' | 'assets' | 'data' | 'system';
+export type InspTab = 'style' | 'motion' | 'interact' | 'content';
+export type StyleSlot = 'base' | 'hover' | 'press' | 'focus' | `state:${string}`;
+
+export const route = signal<{ view: 'home' } | { view: 'editor'; id: string }>({ view: 'home' });
+export const site = signal<Site | null>(null);
+export const pageId = signal('');
+export const selected = signal<string | null>(null);
+export const hovered = signal<string | null>(null);
+export const bp = signal<Breakpoint>('desktop');
+export const slot = signal<StyleSlot>('base');
+export const leftTab = signal<LeftTab>('layers');
+export const inspTab = signal<InspTab>('style');
+export const sheet = signal<null | LeftTab | InspTab | 'more'>(null);
+export const testMode = signal(false);
+export const showTimeline = signal(false);
+export const previewOpen = signal(false);
+export const exportOpen = signal(false);
+export const varPreview = signal<Record<string, any>>({});
+export const picking = signal<null | { label: string; done: (id: string) => void }>(null);
+export const toastMsg = signal<{ text: string; k: number } | null>(null);
+export const saveState = signal<'saved' | 'saving' | 'error'>('saved');
+export const dragging = signal(false);
+
+export const page = computed<Page | null>(() => (site.value ? findPage(site.value, pageId.value) : null));
+export const node = computed<RNode | null>(() => (page.value && selected.value ? page.value.nodes[selected.value] || null : null));
+
+export function toast(text: string) { toastMsg.value = { text, k: Date.now() }; }
+
+/* ---------- Historial ---------- */
+const past: Site[] = []; const future: Site[] = [];
+let lastKey = ''; let lastAt = 0;
+export const canUndo = signal(false); export const canRedo = signal(false);
+const syncHist = () => { canUndo.value = past.length > 0; canRedo.value = future.length > 0; };
+
+/** Única puerta de escritura del documento. `key` agrupa cambios rápidos (deslizar, escribir). */
+export function mutate(fn: (s: Site, p: Page) => void, key = '') {
+  const cur = site.value; if (!cur) return;
+  const next = clone(cur); const p = findPage(next, pageId.value);
+  fn(next, p);
+  const now = Date.now();
+  if (!(key && key === lastKey && now - lastAt < 900)) { past.push(cur); if (past.length > 120) past.shift(); }
+  lastKey = key; lastAt = now; future.length = 0;
+  next.updated = now;
+  site.value = next; syncHist(); scheduleSave();
+}
+export function undo() { const p = past.pop(); if (!p || !site.value) return; future.push(site.value); site.value = p; lastKey = ''; fixSelection(); syncHist(); scheduleSave(); }
+export function redo() { const f = future.pop(); if (!f || !site.value) return; past.push(site.value); site.value = f; lastKey = ''; fixSelection(); syncHist(); scheduleSave(); }
+function fixSelection() { const pg = page.value; if (selected.value && pg && !pg.nodes[selected.value]) selected.value = null; }
+
+let saveT: any = 0;
+function scheduleSave() {
+  saveState.value = 'saving'; clearTimeout(saveT);
+  saveT = setTimeout(async () => { const s = site.value; if (!s) return; try { await storage.put('projects', s); saveState.value = 'saved'; } catch { saveState.value = 'error'; } }, 450);
+}
+export async function flushSave() { clearTimeout(saveT); if (site.value) await storage.put('projects', site.value); saveState.value = 'saved'; }
+
+export async function openProject(id: string) {
+  const raw = await storage.get('projects', id);
+  if (!raw) { route.value = { view: 'home' }; toast('No se encontró ese proyecto.'); return; }
+  let s: Site;
+  try { s = migrate(raw); } catch (e: any) { toast(e.message); route.value = { view: 'home' }; return; }
+  past.length = 0; future.length = 0; syncHist();
+  batch(() => { site.value = s; pageId.value = s.pages[0].id; selected.value = null; bp.value = innerWidth < 760 ? 'mobile' : 'desktop'; slot.value = 'base'; varPreview.value = {}; testMode.value = false; });
+  if (s.schema !== raw.schema) await storage.put('projects', s);
+}
+export function go(r: typeof route.value) {
+  route.value = r;
+  try { history.replaceState(null, '', r.view === 'editor' ? `#/p/${r.id}` : '#/'); } catch {}
+}
+
+/* ---------- Estilos por dispositivo y estado ---------- */
+export function slotStyle(n: RNode, b: Breakpoint, sl: StyleSlot): Style {
+  if (sl === 'base') { const s = { ...n.style.base }; if (b !== 'desktop') Object.assign(s, n.style.tablet || {}); if (b === 'mobile') Object.assign(s, n.style.mobile || {}); return s; }
+  if (sl.startsWith('state:')) return { ...(n.style.states?.[sl.slice(6)] || {}) };
+  return { ...((n.style as any)[sl] || {}) };
+}
+/** Dónde se guarda un valor según el dispositivo y el estado activos. */
+export function writeStyle(n: RNode, b: Breakpoint, sl: StyleSlot, patch: Style) {
+  let tgt: Style;
+  if (sl === 'base') tgt = b === 'desktop' ? n.style.base : ((n.style as any)[b] ||= {});
+  else if (sl.startsWith('state:')) { n.style.states ||= {}; tgt = n.style.states[sl.slice(6)] ||= {}; }
+  else tgt = ((n.style as any)[sl] ||= {});
+  for (const k in patch) { const v = patch[k]; if (v === '' || v === undefined || v === null) delete tgt[k]; else tgt[k] = v; }
+}
+export function overriddenHere(n: RNode, b: Breakpoint, k: string) { return b !== 'desktop' && (n.style as any)[b] && k in (n.style as any)[b]; }
+
+export function setStyle(patch: Style, key = '') {
+  const id = selected.value; if (!id) return;
+  mutate((_, p) => { const n = p.nodes[id]; if (n) writeStyle(n, bp.value, slot.value, patch); }, key ? `${id}:${key}` : '');
+}
+export function setNode(fn: (n: RNode, s: Site, p: Page) => void, key = '') {
+  const id = selected.value; if (!id) return;
+  mutate((s, p) => { const n = p.nodes[id]; if (n) fn(n, s, p); }, key ? `${id}:${key}` : '');
+}
+
+/* ---------- Portapapeles y bloques ---------- */
+export const clipboard = signal<Fragment | null>(null);
+export interface Block { id: string; name: string; frag: Fragment; created: number }
+export const blocks = signal<Block[]>([]);
+export async function loadBlocks() { blocks.value = (await storage.all('blocks')).sort((a, b) => b.created - a.created); }
+export async function saveBlock(name: string, frag: Fragment) { const b: Block = { id: uid('blk'), name, frag, created: Date.now() }; await storage.put('blocks', b); await loadBlocks(); }
+export async function deleteBlock(id: string) { await storage.del('blocks', id); await loadBlocks(); }

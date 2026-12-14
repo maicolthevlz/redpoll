@@ -1,0 +1,54 @@
+import { Engine, type Mode } from './engine';
+import { EditBridge } from './editor';
+import type { Site } from '../model/types';
+
+/* Punto de entrada del runtime. Lo usan tres contextos con el mismo código:
+   - el lienzo del editor (mode=edit, recibe el sitio por postMessage),
+   - la vista previa y miniaturas (mode=live / thumb),
+   - el sitio exportado (lee el JSON incrustado en la página). */
+
+declare global { interface Window { Redpoll: any } }
+
+function boot() {
+  const w = window, d = document;
+  let host = d.getElementById('rp-root');
+  if (!host) { host = d.createElement('div'); host.id = 'rp-root'; d.body.appendChild(host); }
+  let eng: Engine | null = null; let bridge: EditBridge | null = null; let site: Site | null = null;
+  const send = (m: any) => { try { w.parent !== w && w.parent.postMessage({ rp: 1, ...m }, '*'); } catch {} };
+
+  const slugFromHash = () => (w.location.hash.match(/^#\/([\w-]+)/) || [])[1];
+  const start = (s: Site, mode: Mode, page?: string, extra: any = {}) => {
+    site = s;
+    if (eng && eng.opts.mode !== mode) { bridge?.destroy(); bridge = null; eng.destroy(); eng = null; }
+    if (!eng) eng = new Engine(host!, { mode });
+    eng.opts.reveal = extra.reveal; eng.opts.varOverrides = extra.vars;
+    eng.opts.onNavigate = extra.embedded ? (id: string) => send({ type: 'navigate', page: id }) : undefined;
+    eng.mount(s, page || slugFromHash());
+    if (mode === 'edit' && !bridge) bridge = new EditBridge(eng, send);
+    if (bridge && extra.selected !== undefined) bridge.select(extra.selected, false);
+    send({ type: 'rendered', page: eng.page.id, height: d.documentElement.scrollHeight });
+  };
+
+  w.addEventListener('message', e => {
+    const m = e.data; if (!m || m.rp !== 1) return;
+    switch (m.type) {
+      case 'load': start(m.site, m.mode, m.page, m); break;
+      case 'select': bridge?.select(m.id, false); if (m.reveal && m.id) bridge?.reveal(m.id); break;
+      case 'pick': bridge?.setPick(!!m.on); break;
+      case 'links': if (bridge) bridge.showLinks = !!m.on; break;
+      case 'preview': m.all ? bridge?.previewAll() : bridge?.preview(m.ids || []); break;
+      case 'edittext': bridge?.editText(m.id); break;
+      case 'rect': send({ type: 'rect', id: m.id, rect: bridge?.rect(m.id) }); break;
+      case 'scroll': w.scrollTo({ top: m.y || 0 }); break;
+    }
+  });
+  w.addEventListener('hashchange', () => { if (eng && site && eng.opts.mode === 'live') { eng.mount(site, slugFromHash()); w.scrollTo(0, 0); } });
+
+  const embedded = d.getElementById('rp-site');
+  if (embedded) {
+    try { start(JSON.parse(embedded.textContent || '{}'), 'live'); } catch (err) { host.textContent = 'No se pudo abrir este sitio.'; }
+  } else send({ type: 'ready' });
+}
+
+window.Redpoll = { Engine, boot };
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
