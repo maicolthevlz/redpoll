@@ -119,8 +119,26 @@ function Preview() {
   </div>;
 }
 
-/** Descarga: usa la capacidad del visor si existe; si no, un enlace normal; si falla, copia al portapapeles. */
+type AndroidExportBridge = { postMessage: (data: string) => void; onmessage: ((event: MessageEvent<string>) => void) | null };
+let androidExportPending = false;
+
+/** Descarga por el selector de Android o por las capacidades del navegador. */
 async function download(name: string, text: string, type: string) {
+  const android = (window as Window & { RedpollAndroidExport?: AndroidExportBridge }).RedpollAndroidExport;
+  if (android) {
+    if (androidExportPending) { toast('Termina la exportación en curso.'); return; }
+    androidExportPending = true;
+    android.onmessage = ({ data }) => {
+      androidExportPending = false;
+      android.onmessage = null;
+      if (data === 'saved') toast('Archivo guardado');
+      else if (data === 'too-large') toast('El archivo supera el tamaño admitido en Android.');
+      else if (data !== 'cancelled') toast('No se pudo guardar el archivo.');
+    };
+    try { android.postMessage(JSON.stringify({ name, text, type })); }
+    catch { android.onmessage(new MessageEvent('message', { data: 'error' })); }
+    return;
+  }
   const c = (window as any).claude;
   if (c?.use) { try { const d = await Promise.race([c.use('downloads'), new Promise(r => setTimeout(() => r(null), 1500))]) as any; if (d) { await d.save({ filename: name, data: new Blob([text], { type }) }); toast('Archivo listo'); return; } } catch { /* sigue con el respaldo */ } }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Archivo listo'); }
