@@ -9,6 +9,7 @@ import * as sync from './sync';
 import { Icon, IconBtn, Btn, Logo, confirmAsk, ask } from './ui';
 import { useFrame, frameDoc } from './Canvas';
 import { download, fileName } from './files';
+import { carryOverPrevious } from './carryover';
 import { vitrea } from '../content/demos/vitrea';
 import { pulso } from '../content/demos/pulso';
 import { niebla } from '../content/demos/niebla';
@@ -199,7 +200,16 @@ function Settings({ reload }: { reload: () => void }) {
 export function Home() {
   const [list, setList] = useState<Site[] | null>(null);
   const load = async () => setList((await storage.all('projects')).sort((a, b) => b.updated - a.updated));
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    (async () => {
+      // Una sola vez: los proyectos que dejó en este dispositivo la versión anterior de REDPOLL.
+      try {
+        const r = await carryOverPrevious(storage);
+        if (r?.imported) toast(`Recuperamos ${r.imported === 1 ? 'un proyecto' : `${r.imported} proyectos`} de la versión anterior.${r.missingImages ? ' Sus imágenes quedan como marcadores para reemplazar.' : ''}`);
+      } catch { toast('No pudimos traer los proyectos de la versión anterior. Lo intentaremos de nuevo al abrir.'); }
+      await load();
+    })();
+  }, []);
   const tab = homeTab.value;
   return <div class="home">
     <header class="home-top"><div class="brand"><Logo size={34} /><b>REDPOLL</b></div>
