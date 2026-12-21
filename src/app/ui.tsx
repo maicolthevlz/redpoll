@@ -4,6 +4,12 @@ import { site } from './store';
 
 /* ---------- Iconos (trazo 1.6, 20px) ---------- */
 const P: Record<string, string> = {
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  cloud: 'M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.5a4.5 4.5 0 0 1-.5 9.5z',
+  sort: 'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4',
+  pencil: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5',
   plus: 'M12 5v14M5 12h14',
   pages: 'M6 3h9l4 4v14H6zM14 3v5h5',

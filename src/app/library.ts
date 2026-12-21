@@ -3,6 +3,28 @@ import { defaultScene } from '../model/core';
 import { frag, box, txt, btn, svg, on, when, type T } from '../content/build';
 import { preset } from '../content/presets';
 import { ICONS, artSVG } from '../content/art';
+import * as K from '../content/kit';
+
+function webSections(): LibItem[] {
+  const f = (k: K.KitResult) => frag(k.tree, k.vars?.length ? { vars: k.vars } : {});
+  const it = (id: string, name: string, hint: string, icon: string, group: string, make: () => K.KitResult): LibItem => ({ id: 'web-' + id, name, hint, icon, group, make: () => f(make()) });
+  return [
+    it('announce', 'Barra de anuncio', 'Mensaje arriba del todo con enlace y botón para cerrar', 'bolt', 'Navegación', () => K.announce('Envío gratuito esta semana', { label: 'Ver más', href: '#' })),
+    it('navbar', 'Navbar con botón', 'Marca, enlaces, botón de acción y menú móvil', 'content', 'Navegación', () => K.navbar('Marca', [{ label: 'Producto', href: '#servicios' }, { label: 'Precios', href: '#precios' }, { label: 'Contacto', href: '#contacto' }], { label: 'Empezar', href: '#contacto' }, 'menuNav')),
+    it('hero-split', 'Portada con imagen', 'Titular, texto, dos botones e imagen a un lado', 'image', 'Portadas', () => K.heroSplit({ eyebrow: 'Antetítulo', title: 'Un titular claro sobre lo que haces', text: 'Una frase que explique para quién es y por qué importa.', cta: { label: 'Empezar', href: '#contacto' }, cta2: { label: 'Saber más', href: '#servicios' }, media: 'Imagen principal' })),
+    it('hero-center', 'Portada centrada', 'Titular grande y llamada a la acción centrados', 'text', 'Portadas', () => K.heroCentered({ eyebrow: 'Antetítulo', title: 'Titular grande y centrado', text: 'Explica en una frase qué ofreces.', cta: { label: 'Empezar', href: '#contacto' } })),
+    it('logos', 'Franja de logos', 'Clientes o medios que te respaldan', 'grid', 'Contenido', () => K.logos('Confían en nosotros', ['Norte', 'Cauce', 'Vértice', 'Muelle'])),
+    it('features', 'Rejilla de ventajas', 'Tres tarjetas con icono, título y texto', 'grid', 'Contenido', () => K.features({ eyebrow: 'Servicios', title: 'Lo que hacemos', items: [{ icon: 'spark', title: 'Primera ventaja', text: 'Explica el beneficio en una o dos líneas.' }, { icon: 'grid', title: 'Segunda ventaja', text: 'Explica el beneficio en una o dos líneas.' }, { icon: 'star', title: 'Tercera ventaja', text: 'Explica el beneficio en una o dos líneas.' }] })),
+    it('stats', 'Cifras', 'Números destacados con etiqueta', 'star', 'Contenido', () => K.stats([{ value: '120', label: 'clientes' }, { value: '9', label: 'años' }, { value: '4,9', label: 'valoración' }])),
+    it('pricing', 'Precios', 'Planes con lista de lo que incluye y plan destacado', 'grid', 'Conversión', () => K.pricing({ title: 'Precios', plans: [{ name: 'Básico', price: '9 €', period: '/ mes', features: ['Lo esencial', 'Soporte por correo'], cta: 'Elegir' }, { name: 'Pro', price: '19 €', period: '/ mes', features: ['Todo lo del básico', 'Funciones avanzadas'], cta: 'Elegir', featured: true }] })),
+    it('testimonials', 'Opiniones', 'Citas de clientes en tarjetas', 'text', 'Contenido', () => K.testimonials('Lo que dicen', [{ quote: 'Una frase de un cliente satisfecho.', name: 'Nombre Apellido', role: 'Cargo, empresa' }, { quote: 'Otra opinión breve y concreta.', name: 'Nombre Apellido', role: 'Cargo, empresa' }])),
+    it('faq', 'Preguntas frecuentes', 'Preguntas que se despliegan al tocarlas', 'chevdown', 'Contenido', () => K.faq('Preguntas frecuentes', [{ q: '¿Primera pregunta?', a: 'Respuesta breve.' }, { q: '¿Segunda pregunta?', a: 'Respuesta breve.' }])),
+    it('contact', 'Contacto con formulario', 'Datos de contacto y formulario que guarda mensajes', 'mail', 'Conversión', () => K.contact({ title: 'Hablemos', text: 'Cuéntanos qué necesitas.', details: ['hola@tumarca.com', '+00 000 000 000'] })),
+    it('cta', 'Banner de llamada a la acción', 'Bloque de color con titular y botón', 'bolt', 'Conversión', () => K.ctaBanner('¿Empezamos?', 'Una frase que invite a dar el paso.', { label: 'Contactar', href: '#contacto' })),
+    it('menu', 'Lista con precios', 'Carta, servicios o tarifas por grupos', 'content', 'Contenido', () => K.menuList('Servicios', [{ name: 'Grupo', items: [{ name: 'Servicio', text: 'Descripción breve', price: '30 €' }, { name: 'Otro servicio', price: '45 €' }] }])),
+    it('footer', 'Pie con columnas', 'Marca, columnas de enlaces y texto legal', 'content', 'Pie', () => K.footer('Marca', 'Una frase sobre tu marca.', [{ title: 'Sitio', links: [{ label: 'Inicio', href: '#' }, { label: 'Contacto', href: '#contacto' }] }, { title: 'Legal', links: [{ label: 'Privacidad', href: '#' }] }], '© 2026 Marca'))
+  ];
+}
 
 export interface LibItem { id: string; name: string; hint: string; icon: string; group: string; make: () => Fragment }
 
@@ -102,7 +124,9 @@ export const COMPOSITIONS: LibItem[] = [
   { id: 'footer', name: 'Pie gigante', hint: 'Marca enorme y enlaces', icon: 'content', group: 'Navegación', make: () => frag(box({ padding: '80px clamp(20px,5vw,72px) 32px', gap: 40, background: 'token:ink', color: 'token:bg' }, [
     box({ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 24, padding: 0 }, [P('Una frase sobre lo que haces y dónde estás.', { color: 'inherit', opacity: 0.75 }), box({ padding: 0, gap: 8 }, ['Trabajo', 'Estudio'].map(t => txt('span', t, {}, { p: { tag: 'span', text: t, href: '#' } })), { n: 'Enlaces' }), box({ padding: 0, gap: 8 }, ['Instagram', 'Correo'].map(t => txt('span', t, {}, { p: { tag: 'span', text: t, href: '#' } })), { n: 'Redes' })], { n: 'Columnas', mb: { gridTemplateColumns: '1fr 1fr' } }),
     txt('p', 'Marca', { fontFamily: 'token:display', fontSize: 'clamp(80px,22vw,340px)', fontWeight: 800, lineHeight: 0.8, letterSpacing: '-.06em', textAlign: 'center' }, { n: 'Marca gigante', m: [preset('scrollzoom', { from: { scale: 0.85, opacity: 0.3 }, to: { scale: 1, opacity: 1 } })] })
-  ], { n: 'Pie', p: { tag: 'footer' } })) }
+  ], { n: 'Pie', p: { tag: 'footer' } })) },
+  // Secciones web del kit: las mismas que usan las plantillas de negocio.
+  ...webSections()
 ];
 
 export const GRAPHICS = [
