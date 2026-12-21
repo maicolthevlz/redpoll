@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { BREAKPOINTS } from '../model/types';
 import { pathTo, findPage } from '../model/core';
 import { migrate } from '../model/migrate';
+import { download, copyText, fileName } from './files';
 import { site, page, pageId, node, selected, bp, slot, leftTab, inspTab, sheet, testMode, showTimeline, previewOpen, exportOpen, canUndo, canRedo, undo, redo, go, saveState, flushSave, toast, varPreview, type LeftTab, type InspTab } from './store';
 import { Icon, IconBtn, Btn, Logo } from './ui';
 import { Canvas, useFrame, frameDoc, RUNTIME } from './Canvas';
@@ -119,15 +120,6 @@ function Preview() {
   </div>;
 }
 
-/** Descarga: usa la capacidad del visor si existe; si no, un enlace normal; si falla, copia al portapapeles. */
-async function download(name: string, text: string, type: string) {
-  const c = (window as any).claude;
-  if (c?.use) { try { const d = await Promise.race([c.use('downloads'), new Promise(r => setTimeout(() => r(null), 1500))]) as any; if (d) { await d.save({ filename: name, data: new Blob([text], { type }) }); toast('Archivo listo'); return; } } catch { /* sigue con el respaldo */ } }
-  try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Archivo listo'); }
-  catch { copyText(text); }
-}
-async function copyText(text: string) { try { await navigator.clipboard.writeText(text); toast('Copiado al portapapeles'); } catch { toast('No se pudo copiar. Prueba la descarga.'); } }
-const fileName = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'sitio';
 function ExportDialog() {
   const s = site.value!;
   const clean = { ...s, pages: s.pages.filter(p => !p.slug.startsWith('__cmp-')) };
