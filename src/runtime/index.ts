@@ -44,7 +44,17 @@ function boot() {
       case 'scroll': w.scrollTo({ top: m.y || 0 }); break;
     }
   });
-  w.addEventListener('hashchange', () => { if (eng && site && eng.opts.mode === 'live') { eng.mount(site, slugFromHash()); w.scrollTo(0, 0); } });
+  // '#/pagina' cambia de página; '#ancla' se desplaza a esa sección sin volver a montar.
+  w.addEventListener('hashchange', () => {
+    if (!eng || !site || eng.opts.mode !== 'live') return;
+    const h = w.location.hash;
+    if (h && !h.startsWith('#/')) { const el = anchorEl(h); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; } }
+    const target = slugFromHash();
+    if (!h.startsWith('#/') && h) return;
+    if (target && eng.page && (eng.page.slug === target || eng.page.id === target)) return;
+    eng.mount(site, target); w.scrollTo(0, 0);
+  });
+  const anchorEl = (h: string) => { try { return d.getElementById(decodeURIComponent(h.slice(1))); } catch { return null; } };
 
   const embedded = d.getElementById('rp-site');
   if (embedded) {
