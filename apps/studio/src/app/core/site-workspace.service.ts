@@ -719,6 +719,8 @@ export class SiteWorkspaceService {
   }
 
   private commit(documents: SiteDocumentV3[], immediate = false, track = false, scheduleRemote = true): void {
+    clearTimeout(this.savedTimer);
+    this.savedTimer = undefined;
     if (track) {
       this.past.push(structuredClone(this.storedDocuments()));
       if (this.past.length > HISTORY_LIMIT) this.past.shift();
@@ -729,11 +731,13 @@ export class SiteWorkspaceService {
     this.storedDocuments.set(documents);
     try {
       saveDocuments(documents);
-      if (this.savedTimer !== undefined) clearTimeout(this.savedTimer);
       if (immediate || typeof localStorage === 'undefined') {
         this.storedSaveState.set('saved');
       } else {
-        this.savedTimer = setTimeout(() => this.storedSaveState.set('saved'), 280);
+        this.savedTimer = setTimeout(() => {
+          this.savedTimer = undefined;
+          this.storedSaveState.set('saved');
+        }, 280);
       }
       if (scheduleRemote) this.scheduleRemoteSync(immediate ? 0 : 700);
     } catch {
