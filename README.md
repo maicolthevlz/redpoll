@@ -7,9 +7,27 @@ Estudio visual para construir sitios web con diseño, movimiento, interacción y
 ```bash
 npm install
 npm run dev        # editor en http://localhost:5173
-npm test           # 43 pruebas (modelo, expresiones, migraciones, CSS, demos y biblioteca)
+npm test           # 100 pruebas (modelo, migraciones, CSS, demos, biblioteca, plantillas, guardado, sincronización e importación)
 npm run build      # dist/index.html: la app entera en un solo archivo
 ```
+
+Con `?qa` en la dirección se expone `window.__rp` (estado y modelo) para medir y automatizar; sin él no hay nada expuesto.
+
+### Android
+
+`android/` empaqueta `dist/index.html` en un WebView servido desde `https://appassets.androidplatform.net/`. Es el mismo origen que la versión QA anterior, así que el almacenamiento sobrevive a la actualización.
+
+```bash
+npm run build
+cd android && ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+```
+
+- `applicationId` `com.voran.redpoll.qa`, versión `0.2.0-qa` (código 2). Va firmada con la clave de depuración: sirve para QA y no es una versión comercial. No hay configuración de firma de publicación, así que tampoco se genera AAB.
+- **Exportar** guarda en `Descargas/Redpoll` mediante el puente `RedpollAndroid.saveFile`. En Android 10 o superior usa MediaStore; en Android 6 a 9 abre el diálogo de guardado del sistema. No pide permisos de almacenamiento.
+- **Importar** y **Subir recursos** abren el selector de archivos del sistema.
+- **Atrás** cierra diálogos, paneles y el modo prueba; luego sale del editor y vuelve a Inicio; desde Inicio sale de la app.
+- **Guardado**: al pasar a segundo plano se guarda en el acto (`window.redpollFlush`).
+- **Red**: solo https. Se usa para las fuentes y three.js de jsDelivr y para la sincronización opcional.
 
 ## Arquitectura
 
@@ -38,6 +56,39 @@ src/
   content/    build.ts (atajo para escribir árboles) · presets.ts · art.ts · demos/
 ```
 
+## Inicio
+
+Cuatro pestañas:
+
+- **Inicio**: retomar el último proyecto.
+- **Plantillas**: siete sitios de negocio y tres interactivos, con miniaturas vivas y filtros por categoría.
+- **Proyectos**: buscar, ordenar, renombrar, duplicar, exportar, borrar e importar.
+- **Ajustes**: servidor, almacenamiento y conversión de proyectos antiguos.
+
+Las plantillas de negocio (`src/content/templates.ts`) se arman con el kit de secciones (`src/content/kit.ts`): barra de anuncio, cabecera con menú móvil, portadas, logos, ventajas, cifras, carrusel, precios, opiniones, preguntas, contacto con formulario, banner y pie. Esas mismas secciones aparecen en la biblioteca del editor (Añadir › Secciones web). `tests/templates.test.ts` comprueba en cada plantilla los enlaces internos, que las anclas sean únicas, el contraste AA y los estilos móviles.
+
+## Proyectos de REDPOLL Studio (versión anterior)
+
+`src/model/legacy.ts` convierte los documentos `schemaVersion: 7` de la versión Angular. Conserva páginas, secciones, textos, botones, enlaces y tema; las imágenes quedan como marcadores.
+
+Hay tres vías:
+
+- **Importar** un `.json`, sea un documento suelto o un `sites.json` de la API.
+- **Ajustes › Convertir** proyectos que ya están en el servidor.
+- **Automática, una sola vez** (`src/app/carryover.ts`): al abrir la app se traen los proyectos que la versión anterior dejó en `localStorage['redpoll.site-documents.v7']` del mismo dispositivo. La clave original no se borra nunca.
+
+`scripts/legacy-real-data.test.ts` repite la conversión sobre una copia real si `REDPOLL_LEGACY_FIXTURE` apunta a ella.
+
+## Sincronización con la API .NET
+
+Es opcional (Ajustes › Servidor). Usa la API de `redpoll` (`apps/api`):
+
+- `PUT /api/sites/{id}` con `expectedVersion`.
+- `GET /api/sites`.
+- `DELETE /api/sites/{id}`.
+
+Cada guardado local se sube 1,5 s después. Si otro dispositivo cambió el sitio, el servidor responde 409. En ese caso la versión del servidor se guarda como proyecto aparte, «(versión del servidor)», y la local se sube encima: ninguna de las dos se pierde. Se probó de punta a punta contra la API real con un almacén temporal (`qa/rp-sync-e2e.mjs` en el espacio de trabajo de QA). No hay un servidor público configurado: el valor por defecto es `http://localhost:5051` y la sincronización viene desactivada.
+
 ## Capacidades
 
 - **Estructura**: cajas anidadas, flex, rejilla, posición relativa/absoluta/fija/sticky, capas con arrastrar y soltar, agrupar, componentes con variantes (estados del elemento raíz) e instancias, bloques guardados entre proyectos.
@@ -57,10 +108,26 @@ src/
 
 ## Límites conocidos
 
-- **Publicación**: no hay servidor. "Exportar" genera un HTML autónomo y un `.redpoll.json`; el alojamiento corre por cuenta del usuario.
+- **Publicación**: "Exportar" genera un HTML autónomo y un `.redpoll.json`; el alojamiento corre por cuenta del usuario. La API .NET solo sincroniza proyectos y no publica sitios.
+- **Proyectos convertidos de la versión anterior**: las imágenes de la biblioteca antigua no viajan en el documento y quedan como marcadores para reemplazar.
 - **Recursos**: imágenes, videos y modelos se guardan dentro del proyecto como data URL (aviso a partir de 3 MB, límite de 12 MB por archivo).
 - **Dependencias de red del sitio exportado**: three.js y las fuentes se cargan desde jsDelivr. Sin red, las escenas muestran su alternativa y el texto usa fuentes del sistema.
 - **Editor de componentes**: el original se edita en una página temporal y se aplica con "Aplicar al componente"; las anulaciones por instancia cubren texto e imagen.
 - **Línea de tiempo**: completa en pantallas anchas; en teléfono cada movimiento se ajusta desde su tarjeta.
 - **Efecto "Leer con scroll"**: las palabras empiezan atenuadas a propósito; los lectores de pantalla reciben el texto completo.
 - **Repositorio original**: no estaba disponible en esta sesión, así que REDPOLL se construyó desde cero y no se pudo consultar Graphify/CodeGraph. El mapa de módulos de arriba cumple esa función.
+
+## Rendimiento del lienzo
+
+La prueba es Pulso ×7: 1212 nodos y 30 cambios de estilo seguidos, en Chromium headless. Se mide desde el cambio hasta la confirmación `rendered` del lienzo.
+
+| Versión | Mediana | p95 |
+|---|---|---|
+| Antes | 356 ms | 550 ms |
+| Ahora | 68–73 ms | 80–84 ms |
+
+Qué lo hizo posible:
+
+- **Reestilado sin reconstruir el DOM** cuando un cambio es solo de estilo (`Engine.restyle`).
+- **Capas con filas memorizadas** y lista plana.
+- **Reutilización de los nodos que no cambiaron** entre versiones del historial.
