@@ -170,7 +170,7 @@ export async function openProject(id: string) {
   let s: Site;
   try { s = migrate(raw); } catch (e: any) { toast(e.message); route.value = { view: 'home' }; return; }
   past.length = 0; future.length = 0; syncHist(); lastChange = 'full';
-  batch(() => { site.value = s; pageId.value = s.pages[0].id; selected.value = null; bp.value = innerWidth < 760 ? 'mobile' : 'desktop'; slot.value = 'base'; varPreview.value = {}; testMode.value = false; });
+  batch(() => { site.value = s; pageId.value = s.pages[0].id; selected.value = null; bp.value = innerWidth < 760 ? 'mobile' : 'desktop'; slot.value = 'base'; varPreview.value = {}; testMode.value = false; exportOpen.value = false; previewOpen.value = false; sheet.value = null; picking.value = null; });
   if (s.schema !== raw.schema) await storage.put('projects', s);
 }
 export function go(r: typeof route.value) {
