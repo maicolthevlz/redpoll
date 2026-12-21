@@ -66,7 +66,7 @@ function TopBar({ mobile }: { mobile: boolean }) {
     {!mobile && <IconBtn icon="timeline" label="Línea de tiempo (T)" active={showTimeline.value} onClick={() => (showTimeline.value = !showTimeline.value)} />}
     <button type="button" class={`test ${testMode.value ? 'on' : ''}`} aria-pressed={testMode.value} onClick={() => { testMode.value = !testMode.value; toast(testMode.value ? 'Modo prueba: las interacciones y animaciones funcionan en el lienzo' : 'Modo edición'); }} title="Probar interacciones dentro del lienzo"><Icon n={testMode.value ? 'style' : 'cursor'} size={16} /><span>{testMode.value ? 'Editar' : 'Probar'}</span></button>
     <IconBtn icon="play" label="Vista previa" onClick={() => (previewOpen.value = true)} />
-    <Btn kind="primary" icon="download" onClick={() => (exportOpen.value = true)}>{mobile ? '' : 'Exportar'}</Btn>
+    <Btn kind="primary" icon="download" label={mobile ? 'Exportar' : undefined} onClick={() => (exportOpen.value = true)}>{mobile ? '' : 'Exportar'}</Btn>
   </header>;
 }
 
