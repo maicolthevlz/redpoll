@@ -2,6 +2,7 @@ import { signal, computed, batch } from '@preact/signals';
 import type { Site, Breakpoint, RNode, Page, Style, Fragment } from '../model/types';
 import { clone, findPage, uid } from '../model/core';
 import { migrate } from '../model/migrate';
+import * as sync from './sync';
 
 /* ---------- Persistencia (IndexedDB con respaldo en memoria) ---------- */
 const DB = 'redpoll'; const VER = 1;
@@ -17,15 +18,24 @@ function db(): Promise<IDBDatabase | null> {
   return dbp;
 }
 const mem: Record<string, Map<string, any>> = { projects: new Map(), blocks: new Map() };
+/** false cuando el navegador no ofrece IndexedDB: los cambios viven solo en memoria y hay que avisar. */
+export const persistent = signal(true);
 async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest): Promise<T> {
   const d = await db();
-  if (!d) throw new Error('nodb');
-  return new Promise((res, rej) => { const t = d.transaction(store, mode); const r = fn(t.objectStore(store)); r.onsuccess = () => res(r.result as T); r.onerror = () => rej(r.error); });
+  if (!d) { persistent.value = false; throw new Error('nodb'); }
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode); const r = fn(t.objectStore(store));
+    r.onerror = () => rej(r.error);
+    // Una escritura solo cuenta cuando la transacción se confirma (cuota llena o disco lleno fallan aquí).
+    if (mode === 'readwrite') { t.oncomplete = () => res(r.result as T); t.onabort = () => rej(t.error || r.error); }
+    else r.onsuccess = () => res(r.result as T);
+  });
 }
 export const storage = {
   async all(store: 'projects' | 'blocks'): Promise<any[]> { try { return await tx(store, 'readonly', s => s.getAll()); } catch { return [...mem[store].values()]; } },
-  async put(store: 'projects' | 'blocks', v: any) { mem[store].set(v.id, v); try { await tx(store, 'readwrite', s => s.put(v)); } catch {} },
-  async del(store: 'projects' | 'blocks', id: string) { mem[store].delete(id); try { await tx(store, 'readwrite', s => s.delete(id)); } catch {} },
+  /** Guarda y falla de verdad si IndexedDB rechaza la escritura. Sin IndexedDB guarda en memoria. */
+  async put(store: 'projects' | 'blocks', v: any) { mem[store].set(v.id, v); try { await tx(store, 'readwrite', s => s.put(v)); } catch (e: any) { if (e?.message !== 'nodb') throw e; } },
+  async del(store: 'projects' | 'blocks', id: string) { mem[store].delete(id); try { await tx(store, 'readwrite', s => s.delete(id)); } catch (e: any) { if (e?.message !== 'nodb') throw e; } },
   async get(store: 'projects' | 'blocks', id: string) { try { return (await tx(store, 'readonly', s => s.get(id))) || mem[store].get(id); } catch { return mem[store].get(id); } }
 };
 
@@ -107,12 +117,52 @@ export function undo() { const p = past.pop(); if (!p || !site.value) return; fu
 export function redo() { const f = future.pop(); if (!f || !site.value) return; past.push(site.value); lastChange = 'full'; site.value = f; lastKey = ''; fixSelection(); syncHist(); scheduleSave(); }
 function fixSelection() { const pg = page.value; if (selected.value && pg && !pg.nodes[selected.value]) selected.value = null; }
 
-let saveT: any = 0;
+let saveT: any = 0; let firstPending = 0;
+/** Guardado local agrupado: 450 ms después del último cambio y, si los cambios no paran
+    (arrastrar un deslizador), como mucho cada 2 s. */
 function scheduleSave() {
   saveState.value = 'saving'; clearTimeout(saveT);
-  saveT = setTimeout(async () => { const s = site.value; if (!s) return; try { await storage.put('projects', s); saveState.value = 'saved'; } catch { saveState.value = 'error'; } }, 450);
+  const now = Date.now(); if (!firstPending) firstPending = now;
+  const wait = Math.max(0, Math.min(450, 2000 - (now - firstPending)));
+  saveT = setTimeout(() => { void writeNow(); }, wait);
 }
-export async function flushSave() { clearTimeout(saveT); if (site.value) await storage.put('projects', site.value); saveState.value = 'saved'; }
+async function writeNow() {
+  clearTimeout(saveT); saveT = 0; firstPending = 0;
+  const s = site.value; if (!s) return;
+  try { await storage.put('projects', s); saveState.value = 'saved'; afterSave(s); }
+  catch { saveState.value = 'error'; }
+}
+export async function flushSave() { if (saveState.value === 'saving' || saveT) await writeNow(); }
+// Al cerrar la pestaña o pasar la app a segundo plano se guarda lo pendiente.
+if (typeof addEventListener === 'function') {
+  addEventListener('pagehide', () => { void flushSave(); });
+  addEventListener('visibilitychange', () => { if (typeof document !== 'undefined' && document.visibilityState === 'hidden') void flushSave(); });
+}
+
+/* ---------- Servidor (opcional) ---------- */
+let syncT: any = 0;
+function afterSave(s: Site) {
+  if (!sync.config.value.enabled) return;
+  clearTimeout(syncT);
+  syncT = setTimeout(() => { void pushSite(s.id); }, 1500);
+}
+/** Sube el proyecto abierto. Si el servidor tiene una versión más nueva de otro dispositivo,
+    se guarda como proyecto aparte y luego se sube la local: ninguna de las dos se pierde. */
+export async function pushSite(id: string) {
+  const s = site.value?.id === id ? site.value : await storage.get('projects', id);
+  if (!s) return;
+  const r = await sync.push(s);
+  if (r.conflict) {
+    try {
+      const { site: theirs } = sync.toLocal({ remote: r.conflict, kind: sync.isLegacyStudioDoc(r.conflict.document) ? 'legacy' : 'site' } as any);
+      theirs.id = uid('site'); theirs.name = `${theirs.name} (versión del servidor)`; theirs.updated = Date.now();
+      await storage.put('projects', theirs);
+      sync.adopt(r.conflict);
+      toast('Este sitio cambió en otro dispositivo. Guardamos esa versión como proyecto aparte.');
+      await sync.push(s);
+    } catch { /* el estado de sincronización ya muestra el error */ }
+  }
+}
 
 export async function openProject(id: string) {
   const raw = await storage.get('projects', id);
