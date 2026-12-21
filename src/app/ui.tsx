@@ -58,8 +58,8 @@ export function Logo({ size = 28 }: { size?: number }) {
 export function IconBtn({ icon, label, onClick, active, disabled, size = 18, class: c = '', ...rest }: { icon: string; label: string; onClick?: (e: MouseEvent) => void; active?: boolean; disabled?: boolean; size?: number; class?: string } & Record<string, any>) {
   return <button type="button" class={`ibtn ${active ? 'on' : ''} ${c}`} aria-label={label} title={label} aria-pressed={active === undefined ? undefined : active} disabled={disabled} onClick={onClick as any} {...rest}><Icon n={icon} size={size} /></button>;
 }
-export function Btn({ children, onClick, kind = 'ghost', icon, class: c = '', disabled, type = 'button', title }: { children: ComponentChildren; onClick?: () => void; kind?: 'primary' | 'ghost' | 'quiet' | 'danger'; icon?: string; class?: string; disabled?: boolean; type?: 'button' | 'submit'; title?: string }) {
-  return <button type={type} class={`btn ${kind} ${c}`} onClick={onClick} disabled={disabled} title={title}>{icon && <Icon n={icon} size={16} />}<span>{children}</span></button>;
+export function Btn({ children, onClick, kind = 'ghost', icon, class: c = '', disabled, type = 'button', title, label }: { children: ComponentChildren; onClick?: () => void; kind?: 'primary' | 'ghost' | 'quiet' | 'danger'; icon?: string; class?: string; disabled?: boolean; type?: 'button' | 'submit'; title?: string; label?: string }) {
+  return <button type={type} class={`btn ${kind} ${c}`} onClick={onClick} disabled={disabled} title={title} aria-label={label}>{icon && <Icon n={icon} size={16} />}<span>{children}</span></button>;
 }
 
 export function Section({ title, children, open: o = true, right, id }: { title: string; children: ComponentChildren; open?: boolean; right?: ComponentChildren; id?: string }) {
@@ -153,6 +153,8 @@ type Dlg = { kind: 'ask' | 'confirm'; title: string; value: string; multiline?: 
 const dlg = signal<Dlg | null>(null);
 export const ask = (title: string, value = '', opts: { multiline?: boolean; ok?: string } = {}) => new Promise<string | null>(resolve => { dlg.value = { kind: 'ask', title, value, multiline: opts.multiline, ok: opts.ok || 'Aceptar', resolve }; });
 export const confirmAsk = (title: string, ok = 'Borrar') => new Promise<boolean>(resolve => { dlg.value = { kind: 'confirm', title, value: '', danger: true, ok, resolve }; });
+/** Cierra el diálogo abierto como si se cancelara. Devuelve si había uno. */
+export function dismissDialog() { const d = dlg.value; if (!d) return false; dlg.value = null; d.resolve(d.kind === 'ask' ? null : false); return true; }
 export function Dialogs() {
   const d = dlg.value; const [v, setV] = useState('');
   useEffect(() => { if (d) setV(d.value); }, [d]);

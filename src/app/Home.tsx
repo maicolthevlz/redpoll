@@ -30,8 +30,10 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'inicio', label: 'Inicio', icon: 'home' }, { id: 'plantillas', label: 'Plantillas', icon: 'grid' },
   { id: 'proyectos', label: 'Proyectos', icon: 'pages' }, { id: 'ajustes', label: 'Ajustes', icon: 'settings' }
 ];
-const tabFromHash = (): Tab => { const m = location.hash.match(/^#\/(plantillas|proyectos|ajustes)\b/); return (m?.[1] as Tab) || 'inicio'; };
+export const tabFromHash = (): Tab => { const m = location.hash.match(/^#\/(plantillas|proyectos|ajustes)\b/); return (m?.[1] as Tab) || 'inicio'; };
 export const homeTab = signal<Tab>(tabFromHash());
+/** Atrás en el inicio: vuelve a la primera pestaña antes de salir. */
+export function homeBack() { if (homeTab.value === 'inicio') return false; setTab('inicio'); return true; }
 function setTab(t: Tab) { homeTab.value = t; try { history.replaceState(null, '', t === 'inicio' ? '#/' : `#/${t}`); } catch {} window.scrollTo?.(0, 0); }
 
 /* Las plantillas se construyen una vez por sesión para sus miniaturas. */

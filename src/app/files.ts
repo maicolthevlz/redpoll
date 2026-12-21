@@ -6,7 +6,7 @@ declare global { interface Window { RedpollAndroid?: { saveFile(name: string, mi
 export async function download(name: string, text: string, type: string) {
   // En la app de Android el WebView no descarga blobs: el puente nativo guarda en Descargas.
   const android = window.RedpollAndroid;
-  if (android?.saveFile) { try { const r = android.saveFile(name, type, text); toast(r === 'ok' ? `Guardado en Descargas: ${name}` : 'No se pudo guardar el archivo.'); return; } catch { toast('No se pudo guardar el archivo.'); return; } }
+  if (android?.saveFile) { try { const r = android.saveFile(name, type, text); if (r === 'ok') toast(`Guardado en Descargas/Redpoll: ${name}`); else if (r !== 'pending') toast('No se pudo guardar el archivo.'); return; } catch { toast('No se pudo guardar el archivo.'); return; } }
   const c = (window as any).claude;
   if (c?.use) { try { const d = await Promise.race([c.use('downloads'), new Promise(r => setTimeout(() => r(null), 1500))]) as any; if (d) { await d.save({ filename: name, data: new Blob([text], { type }) }); toast('Archivo listo'); return; } } catch { /* sigue con el respaldo */ } }
   try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); toast('Archivo listo'); }

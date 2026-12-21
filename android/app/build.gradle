@@ -1,0 +1,43 @@
+apply plugin: 'com.android.application'
+
+// La app es la compilación web de un solo archivo (../../dist/index.html).
+// Compila primero la web: npm run build (desde la raíz del repositorio).
+def webDist = file('../../dist')
+
+android {
+    // El espacio de nombres y la actividad se mantienen como en la versión QA anterior
+    // (com.voran.webqa.MainActivity) para que la actualización conserve los datos y los accesos directos.
+    namespace 'com.voran.webqa'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.voran.redpoll.qa'
+        minSdk 23
+        targetSdk 35
+        versionCode 2
+        versionName '0.2.0-qa'
+        manifestPlaceholders = [label: 'Redpoll QA']
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main { assets.srcDirs = [webDist] }
+    }
+}
+
+tasks.register('checkWebBuild') {
+    doLast {
+        if (!new File(webDist, 'index.html').isFile()) {
+            throw new GradleException("Falta ${webDist}/index.html. Ejecuta 'npm run build' en la raíz del repositorio.")
+        }
+    }
+}
+preBuild.dependsOn 'checkWebBuild'
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
