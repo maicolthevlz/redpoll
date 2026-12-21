@@ -35,6 +35,8 @@ function boot() {
     const m = e.data; if (!m || m.rp !== 1) return;
     switch (m.type) {
       case 'load': start(m.site, m.mode, m.page, m); break;
+      // El editor puede registrar su escucha después de nuestro primer 'ready': lo repetimos a petición.
+      case 'hello': if (!d.getElementById('rp-site')) send({ type: 'ready' }); break;
       case 'select': bridge?.select(m.id, false); if (m.reveal && m.id) bridge?.reveal(m.id); break;
       case 'pick': bridge?.setPick(!!m.on); break;
       case 'links': if (bridge) bridge.showLinks = !!m.on; break;

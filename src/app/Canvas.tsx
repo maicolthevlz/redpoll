@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useSignalEffect, useSignal } from '@preact/signals';
 import runtime from '../../runtime-dist/runtime.js?raw';
 import { frameHTML } from './html';
@@ -15,14 +15,22 @@ export const frameDoc = (bg?: string) => frameHTML(RUNTIME, { bg });
 export function useFrame(onMsg: (m: any) => void) {
   const ref = useRef<HTMLIFrameElement>(null);
   const ready = useSignal(false);
-  useEffect(() => {
+  // Escucha registrada antes de que el iframe ejecute nada; y, si aun así se perdió el 'ready'
+  // inicial, al terminar de cargar el iframe se lo pedimos otra vez ('hello').
+  const cb = useRef(onMsg); cb.current = onMsg;
+  useLayoutEffect(() => {
     const h = (e: MessageEvent) => {
       if (!ref.current || e.source !== ref.current.contentWindow) return;
       const m = e.data; if (!m || m.rp !== 1) return;
       if (m.type === 'ready') ready.value = true;
-      onMsg(m);
+      cb.current(m);
     };
-    addEventListener('message', h); return () => removeEventListener('message', h);
+    addEventListener('message', h);
+    const f = ref.current;
+    const onLoad = () => { if (!ready.value) f?.contentWindow?.postMessage({ rp: 1, type: 'hello' }, '*'); };
+    f?.addEventListener('load', onLoad);
+    if (f?.contentDocument?.readyState === 'complete') onLoad();
+    return () => { removeEventListener('message', h); f?.removeEventListener('load', onLoad); };
   }, []);
   const post = (m: any) => ref.current?.contentWindow?.postMessage({ rp: 1, ...m }, '*');
   return { ref, ready, post };
