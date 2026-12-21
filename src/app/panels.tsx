@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'preact/hooks';
+import { useState, useEffect, useMemo, useRef } from 'preact/hooks';
+import { memo } from 'preact/compat';
 import type { RNode, Variable, Collection } from '../model/types';
 import { canHaveChildren, moveNode, uid, makeNode, FONTS, insertFragment, extract } from '../model/core';
 import { PRESETS } from '../content/presets';
@@ -12,46 +13,68 @@ import { canvasPost } from './Canvas';
 const TYPE_ICON: Record<string, string> = { box: 'box', text: 'text', button: 'button', image: 'image', video: 'video', svg: 'svg', input: 'input', scene3d: 'cube', repeat: 'repeat', instance: 'component' };
 
 /* ===================== Capas ===================== */
+interface LayerCtx {
+  root: () => string; dragging: () => boolean;
+  setDrag: (id: string | null) => void; setOver: (o: { id: string; pos: 'before' | 'after' | 'inside' } | null) => void;
+  setRen: (id: string | null) => void; toggle: (id: string, closed: boolean) => void; drop: () => void;
+}
+/** Fila de capas. Es un componente estable y memorizado: con nodos compartidos entre versiones
+    (ver `mutate`) solo se vuelve a pintar la fila que cambió. */
+const LayerRow = memo(function LayerRow({ n, depth, closed, sel, hov, over, renaming, ctx }: { n: RNode; depth: number; closed: boolean; sel: boolean; hov: boolean; over: string; renaming: boolean; ctx: LayerCtx }) {
+  const id = n.id; const kids = n.children.length > 0; const root = id === ctx.root();
+  return <li role="treeitem" aria-level={depth + 1} aria-selected={sel} aria-expanded={kids ? !closed : undefined}>
+    <div class={`layer ${sel ? 'sel' : ''} ${hov ? 'hov' : ''} ${n.hidden ? 'dim' : ''} ${over ? 'drop-' + over : ''}`} style={{ paddingLeft: 6 + depth * 14 + 'px' }}
+      draggable={!root && !renaming} onDragStart={e => { ctx.setDrag(id); e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/plain', id); }}
+      onDragOver={e => { if (!ctx.dragging()) return; e.preventDefault(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const y = (e.clientY - r.top) / r.height; ctx.setOver({ id, pos: canHaveChildren(n) && y > 0.28 && y < 0.72 ? 'inside' : y < 0.5 ? 'before' : 'after' }); }}
+      onDrop={e => { e.preventDefault(); ctx.drop(); }} onDragEnd={() => { ctx.setDrag(null); ctx.setOver(null); }}
+      onClick={() => (selected.value = id)} onDblClick={() => ctx.setRen(id)}
+      onPointerEnter={() => (hovered.value = id)} onPointerLeave={() => (hovered.value = null)}>
+      <button type="button" class={`tw ${kids ? '' : 'none'}`} aria-label={closed ? 'Expandir' : 'Contraer'} onClick={e => { e.stopPropagation(); ctx.toggle(id, !closed); }}><Icon n={closed ? 'chevron' : 'chevdown'} size={12} /></button>
+      <Icon n={TYPE_ICON[n.type]} size={14} class="lt" />
+      {renaming ? <input class="ren" autoFocus value={n.name} aria-label="Nombre de la capa" onBlur={e => { const v = (e.target as HTMLInputElement).value.trim(); if (v && v !== n.name) mutate((_, p) => { p.nodes[id].name = v; }); ctx.setRen(null); }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') ctx.setRen(null); }} />
+        : <span class="ln">{n.name}</span>}
+      <span class="badges">{n.motion?.length ? <Icon n="motion" size={12} /> : null}{n.events?.length ? <Icon n="bolt" size={12} /> : null}{n.bind ? <Icon n="link" size={12} /> : null}</span>
+      {!root && <button type="button" class="eye" aria-label={n.hidden ? 'Visible al inicio' : 'Oculto al inicio'} title={n.hidden ? 'Oculto al inicio' : 'Ocultar al inicio'} onClick={e => { e.stopPropagation(); mutate((_, p) => { p.nodes[id].hidden = !p.nodes[id].hidden || undefined; }); }}><Icon n={n.hidden ? 'eyeoff' : 'eye'} size={13} /></button>}
+    </div>
+  </li>;
+}, (a, b) => a.n === b.n && a.depth === b.depth && a.closed === b.closed && a.sel === b.sel && a.hov === b.hov && a.over === b.over && a.renaming === b.renaming);
+
+/** Mapa hijo → padre de una página, calculado una vez por versión de la página. */
+export function parentMap(nodes: Record<string, RNode>): Record<string, string> {
+  const m: Record<string, string> = {};
+  for (const k in nodes) for (const c of nodes[k].children) m[c] = k;
+  return m;
+}
+
 export function Layers() {
   const pg = page.value; if (!pg) return null;
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<{ id: string; pos: 'before' | 'after' | 'inside' } | null>(null);
   const [ren, setRen] = useState<string | null>(null);
+  const parents = useMemo(() => parentMap(pg.nodes), [pg.nodes]);
+  // Referencias para que el contexto de las filas sea estable entre renders.
+  const live = useRef({ drag, over, root: pg.root }); live.current = { drag, over, root: pg.root };
   const drop = () => {
+    const { drag, over } = live.current;
     if (!drag || !over || drag === over.id) return;
     let ok = false;
     mutate((_, p) => {
       if (over.pos === 'inside') ok = moveNode(p, drag, over.id, p.nodes[over.id].children.length);
-      else { const par = Object.keys(p.nodes).find(k => p.nodes[k].children.includes(over.id)); if (par) ok = moveNode(p, drag, par, p.nodes[par].children.indexOf(over.id) + (over.pos === 'after' ? 1 : 0)); }
+      else { const par = parentMap(p.nodes)[over.id]; if (par) ok = moveNode(p, drag, par, p.nodes[par].children.indexOf(over.id) + (over.pos === 'after' ? 1 : 0)); }
     });
     if (!ok) toast('No se puede mover ahí');
     setDrag(null); setOver(null);
   };
-  const Item = ({ id, depth }: { id: string; depth: number }) => {
-    const n: RNode = pg.nodes[id]; if (!n) return null;
-    const kids = n.children.length > 0; const isClosed = closed[id] ?? depth > 2;
-    const sel = selected.value === id;
-    return <li role="treeitem" aria-selected={sel} aria-expanded={kids ? !isClosed : undefined}>
-      <div class={`layer ${sel ? 'sel' : ''} ${hovered.value === id ? 'hov' : ''} ${n.hidden ? 'dim' : ''} ${over?.id === id ? 'drop-' + over.pos : ''}`} style={{ paddingLeft: 6 + depth * 14 + 'px' }}
-        draggable={id !== pg.root && !ren} onDragStart={e => { setDrag(id); e.dataTransfer!.effectAllowed = 'move'; e.dataTransfer!.setData('text/plain', id); }}
-        onDragOver={e => { if (!drag) return; e.preventDefault(); const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); const y = (e.clientY - r.top) / r.height; setOver({ id, pos: canHaveChildren(n) && y > 0.28 && y < 0.72 ? 'inside' : y < 0.5 ? 'before' : 'after' }); }}
-        onDrop={e => { e.preventDefault(); drop(); }} onDragEnd={() => { setDrag(null); setOver(null); }}
-        onClick={() => (selected.value = id)} onDblClick={() => setRen(id)}
-        onPointerEnter={() => (hovered.value = id)} onPointerLeave={() => (hovered.value = null)}>
-        <button type="button" class={`tw ${kids ? '' : 'none'}`} aria-label={isClosed ? 'Expandir' : 'Contraer'} onClick={e => { e.stopPropagation(); setClosed({ ...closed, [id]: !isClosed }); }}><Icon n={isClosed ? 'chevron' : 'chevdown'} size={12} /></button>
-        <Icon n={TYPE_ICON[n.type]} size={14} class="lt" />
-        {ren === id ? <input class="ren" autoFocus value={n.name} onBlur={e => { const v = (e.target as HTMLInputElement).value.trim(); if (v) mutate((_, p) => { p.nodes[id].name = v; }); setRen(null); }} onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setRen(null); }} />
-          : <span class="ln">{n.name}</span>}
-        <span class="badges">{n.motion?.length ? <Icon n="motion" size={12} /> : null}{n.events?.length ? <Icon n="bolt" size={12} /> : null}{n.bind ? <Icon n="link" size={12} /> : null}</span>
-        {id !== pg.root && <button type="button" class="eye" aria-label={n.hidden ? 'Visible al inicio' : 'Oculto al inicio'} title={n.hidden ? 'Oculto al inicio' : 'Ocultar al inicio'} onClick={e => { e.stopPropagation(); mutate((_, p) => { p.nodes[id].hidden = !p.nodes[id].hidden || undefined; }); }}><Icon n={n.hidden ? 'eyeoff' : 'eye'} size={13} /></button>}
-      </div>
-      {kids && !isClosed && <ul role="group">{n.children.map(c => <Item id={c} depth={depth + 1} />)}</ul>}
-    </li>;
-  };
-  // Expande el camino hasta la selección.
-  useEffect(() => { const id = selected.value; if (!id) return; const open: Record<string, boolean> = {}; let cur: string | undefined = id; while (cur) { const par = Object.keys(pg.nodes).find(k => pg.nodes[k].children.includes(cur!)); if (par) open[par] = false; cur = par; } setClosed(c => ({ ...c, ...open })); }, [selected.value]);
-  return <div class="panel-b"><ul class="tree" role="tree" aria-label="Capas"><Item id={pg.root} depth={0} /></ul>
+  const ctx: LayerCtx = useMemo(() => ({ root: () => live.current.root, dragging: () => !!live.current.drag, setDrag, setOver, setRen, drop, toggle: (id, c) => setClosed(x => ({ ...x, [id]: c })) }), []);
+  // Expande el camino hasta la selección (padres desde el mapa, sin recorrer la página por cada nivel).
+  useEffect(() => { const id = selected.value; if (!id) return; const open: Record<string, boolean> = {}; let cur: string | undefined = parents[id]; while (cur) { open[cur] = false; cur = parents[cur]; } setClosed(c => ({ ...c, ...open })); }, [selected.value, parents]);
+  // Árbol aplanado: solo las filas visibles, en orden.
+  const rows: { n: RNode; depth: number; closed: boolean }[] = [];
+  const walk = (id: string, depth: number) => { const n = pg.nodes[id]; if (!n) return; const isClosed = n.children.length > 0 && (closed[id] ?? depth > 2); rows.push({ n, depth, closed: isClosed }); if (!isClosed) for (const c of n.children) walk(c, depth + 1); };
+  walk(pg.root, 0);
+  const sel = selected.value; const hov = hovered.value;
+  return <div class="panel-b"><ul class="tree" role="tree" aria-label="Capas">{rows.map(r => <LayerRow key={r.n.id} n={r.n} depth={r.depth} closed={r.closed} sel={sel === r.n.id} hov={hov === r.n.id} over={over?.id === r.n.id ? over.pos : ''} renaming={ren === r.n.id} ctx={ctx} />)}</ul>
     <p class="note pad">Arrastra para reordenar o meter dentro de otra caja. Doble clic para renombrar.</p></div>;
 }
 

@@ -23,7 +23,9 @@ function boot() {
     if (!eng) eng = new Engine(host!, { mode });
     eng.opts.reveal = extra.reveal; eng.opts.varOverrides = extra.vars;
     eng.opts.onNavigate = extra.embedded ? (id: string) => send({ type: 'navigate', page: id }) : undefined;
-    eng.mount(s, page || slugFromHash());
+    // Solo cambió el estilo: mismo sitio, página y modo. Se reescribe la hoja sin reconstruir el DOM.
+    if (extra.styleOnly && eng.site && eng.site.id === s.id && eng.page && (page || slugFromHash()) === eng.page.id) eng.restyle(s);
+    else eng.mount(s, page || slugFromHash());
     if (mode === 'edit' && !bridge) bridge = new EditBridge(eng, send);
     if (bridge && extra.selected !== undefined) bridge.select(extra.selected, false);
     send({ type: 'rendered', page: eng.page.id, height: d.documentElement.scrollHeight });

@@ -82,6 +82,16 @@ export class Engine {
     this.page = site.pages.find(p => p.id === pageId || p.slug === pageId) || site.pages[0];
     this.render();
   }
+  /** Cambio solo de estilo: recalcula la hoja y conserva el DOM, las escenas 3D y el estado vivo. */
+  restyle(site: Site) {
+    const page = site.pages.find(p => p.id === this.page.id);
+    if (!page) return this.mount(site);
+    this.site = site; this.page = page;
+    const all = [...Object.values(page.nodes), ...site.components.flatMap(c => Object.values(c.nodes))];
+    const css = siteCSS(site, all);
+    if (this.styleEl.textContent !== css) this.styleEl.textContent = css;
+    this.loadFonts(all);
+  }
   url(s?: string): string {
     if (!s) return '';
     if (s.startsWith('asset:')) return this.site.assets.find(a => a.id === s.slice(6))?.url || '';

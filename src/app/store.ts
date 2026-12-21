@@ -65,19 +65,46 @@ let lastKey = ''; let lastAt = 0;
 export const canUndo = signal(false); export const canRedo = signal(false);
 const syncHist = () => { canUndo.value = past.length > 0; canRedo.value = future.length > 0; };
 
+/** Qué cambió en la última escritura. 'style' permite al lienzo reestilar sin reconstruir el DOM. */
+export type ChangeKind = 'style' | 'full';
+export let lastChange: ChangeKind = 'full';
+/** Propiedades de estilo que el runtime también lee al construir (no basta con el CSS). */
+const STRUCTURAL_STYLE = new Set(['overflow', 'overflowX', 'overflowY']);
+export const isStyleOnlyPatch = (patch: Style) => Object.keys(patch).every(k => !STRUCTURAL_STYLE.has(k));
+
+/* Las versiones del documento son inmutables: una vez publicadas en `site` nadie las modifica.
+   Por eso un nodo que no cambió puede reutilizar el objeto de la versión anterior, y la
+   interfaz (capas, inspector) solo vuelve a pintar lo que cambió. */
+const sig = new WeakMap<object, string>();
+const sigOf = (o: object) => { let v = sig.get(o); if (v === undefined) { v = JSON.stringify(o); sig.set(o, v); } return v; };
+export function shareUnchanged(prev: Site, next: Site) {
+  for (let i = 0; i < next.pages.length; i++) {
+    const np = next.pages[i]; const op = prev.pages.find(x => x.id === np.id); if (!op) continue;
+    let same = np.root === op.root && Object.keys(np.nodes).length === Object.keys(op.nodes).length;
+    for (const id in np.nodes) {
+      const a = op.nodes[id]; if (!a) { same = false; continue; }
+      const b = np.nodes[id];
+      if (JSON.stringify(b) === sigOf(a)) np.nodes[id] = a; else same = false;
+    }
+    const meta = (p: Page) => JSON.stringify([p.name, p.slug, p.title, p.description, p.root]);
+    if (same && meta(np) === meta(op)) next.pages[i] = op;
+  }
+}
+
 /** Única puerta de escritura del documento. `key` agrupa cambios rápidos (deslizar, escribir). */
-export function mutate(fn: (s: Site, p: Page) => void, key = '') {
+export function mutate(fn: (s: Site, p: Page) => void, key = '', kind: ChangeKind = 'full') {
   const cur = site.value; if (!cur) return;
   const next = clone(cur); const p = findPage(next, pageId.value);
   fn(next, p);
+  shareUnchanged(cur, next);
   const now = Date.now();
   if (!(key && key === lastKey && now - lastAt < 900)) { past.push(cur); if (past.length > 120) past.shift(); }
   lastKey = key; lastAt = now; future.length = 0;
-  next.updated = now;
+  next.updated = now; lastChange = kind;
   site.value = next; syncHist(); scheduleSave();
 }
-export function undo() { const p = past.pop(); if (!p || !site.value) return; future.push(site.value); site.value = p; lastKey = ''; fixSelection(); syncHist(); scheduleSave(); }
-export function redo() { const f = future.pop(); if (!f || !site.value) return; past.push(site.value); site.value = f; lastKey = ''; fixSelection(); syncHist(); scheduleSave(); }
+export function undo() { const p = past.pop(); if (!p || !site.value) return; future.push(site.value); lastChange = 'full'; site.value = p; lastKey = ''; fixSelection(); syncHist(); scheduleSave(); }
+export function redo() { const f = future.pop(); if (!f || !site.value) return; past.push(site.value); lastChange = 'full'; site.value = f; lastKey = ''; fixSelection(); syncHist(); scheduleSave(); }
 function fixSelection() { const pg = page.value; if (selected.value && pg && !pg.nodes[selected.value]) selected.value = null; }
 
 let saveT: any = 0;
@@ -92,7 +119,7 @@ export async function openProject(id: string) {
   if (!raw) { route.value = { view: 'home' }; toast('No se encontró ese proyecto.'); return; }
   let s: Site;
   try { s = migrate(raw); } catch (e: any) { toast(e.message); route.value = { view: 'home' }; return; }
-  past.length = 0; future.length = 0; syncHist();
+  past.length = 0; future.length = 0; syncHist(); lastChange = 'full';
   batch(() => { site.value = s; pageId.value = s.pages[0].id; selected.value = null; bp.value = innerWidth < 760 ? 'mobile' : 'desktop'; slot.value = 'base'; varPreview.value = {}; testMode.value = false; });
   if (s.schema !== raw.schema) await storage.put('projects', s);
 }
@@ -119,7 +146,7 @@ export function overriddenHere(n: RNode, b: Breakpoint, k: string) { return b !=
 
 export function setStyle(patch: Style, key = '') {
   const id = selected.value; if (!id) return;
-  mutate((_, p) => { const n = p.nodes[id]; if (n) writeStyle(n, bp.value, slot.value, patch); }, key ? `${id}:${key}` : '');
+  mutate((_, p) => { const n = p.nodes[id]; if (n) writeStyle(n, bp.value, slot.value, patch); }, key ? `${id}:${key}` : '', isStyleOnlyPatch(patch) ? 'style' : 'full');
 }
 export function setNode(fn: (n: RNode, s: Site, p: Page) => void, key = '') {
   const id = selected.value; if (!id) return;

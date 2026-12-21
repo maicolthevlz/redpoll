@@ -4,7 +4,8 @@ import runtime from '../../runtime-dist/runtime.js?raw';
 import { frameHTML } from './html';
 import { BREAKPOINTS, type Site } from '../model/types';
 import { pathTo, moveNode } from '../model/core';
-import { site, page, pageId, selected, hovered, bp, testMode, varPreview, picking, mutate, writeStyle, slot, toast, dragging, sheet, inspTab } from './store';
+import { site, page, pageId, selected, hovered, bp, testMode, varPreview, picking, mutate, writeStyle, slot, toast, dragging, sheet, inspTab, isStyleOnlyPatch } from './store';
+import * as store from './store';
 import { handleKey } from './actions';
 
 export const RUNTIME = runtime as string;
@@ -37,7 +38,7 @@ export function Canvas() {
       case 'picked': { const p = picking.value; if (p) { p.done(m.id); picking.value = null; } break; }
       case 'text': mutate((_, p) => { const n = p.nodes[m.id]; if (n) n.props.text = m.text; }); break;
       case 'move': { let ok = false; mutate((_, p) => { ok = moveNode(p, m.id, m.parent, m.index); }); if (!ok) toast('No se puede mover ahí'); selected.value = m.id; break; }
-      case 'style': mutate((_, p) => { const n = p.nodes[m.id]; if (n) writeStyle(n, bp.value, slot.value.startsWith('state') ? 'base' : slot.value, m.patch); }); break;
+      case 'style': mutate((_, p) => { const n = p.nodes[m.id]; if (n) writeStyle(n, bp.value, slot.value.startsWith('state') ? 'base' : slot.value, m.patch); }, '', isStyleOnlyPatch(m.patch || {}) ? 'style' : 'full'); break;
       case 'key': handleKey(m); break;
       case 'notice': toast(m.text); inspTab.value = 'interact'; break;
       case 'dragging': dragging.value = m.on; break;
@@ -51,17 +52,21 @@ export function Canvas() {
   }, []);
 
   // Envío del documento: agrupado por fotograma para no re-renderizar en cada pulsación.
-  const raf = useRef(0); const lastKey = useRef('');
+  const raf = useRef(0); const lastKey = useRef(''); const lastFrame = useRef(''); const pending = useRef(false);
   useSignalEffect(() => {
     const s = site.value; const pg = page.value; const mode = testMode.value ? 'live' : 'edit';
     const sel = selected.value; const vars = varPreview.value; bp.value;
     if (!s || !pg || !ready.value) return;
     const reveal = sel && pg.nodes[sel] ? pathTo(pg, sel).filter(id => pg.nodes[id]?.hidden) : [];
-    const key = JSON.stringify([s.updated, pg.id, mode, reveal, vars]);
+    const frame = JSON.stringify([s.id, pg.id, mode, reveal, vars]);
+    const key = frame + s.updated;
     if (key === lastKey.current) { post({ type: 'select', id: sel }); return; }
-    lastKey.current = key;
+    // Si solo cambió el estilo y el resto del encuadre es el mismo, el runtime reestiliza sin reconstruir el DOM.
+    const styleOnly = store.lastChange === 'style' && lastFrame.current === frame && !pending.current;
+    lastKey.current = key; lastFrame.current = frame;
     cancelAnimationFrame(raf.current);
-    raf.current = requestAnimationFrame(() => post({ type: 'load', site: s as Site, page: pg.id, mode, reveal, vars, selected: sel, embedded: true }));
+    pending.current = !styleOnly || pending.current;
+    raf.current = requestAnimationFrame(() => { const full = pending.current; pending.current = false; post({ type: 'load', site: s as Site, page: pg.id, mode, reveal, vars, selected: sel, embedded: true, styleOnly: !full }); });
   });
   useSignalEffect(() => { const p = picking.value; if (ready.value) post({ type: 'pick', on: !!p }); });
   // Selección desde capas: centra el elemento en el lienzo.
