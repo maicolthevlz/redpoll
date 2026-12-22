@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'voran/**', 'release/**', 'codex/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Sin source maps en la compilación
+        run: "! find dist runtime-dist -name '*.map' | grep ."
+      - name: Dependencias de producción sin vulnerabilidades altas o críticas
+        run: npm audit --omit=dev --audit-level=high
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: dist/
+
+  android:
+    needs: web
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: dist/
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: APK de depuración y release sin firmar (comprueba R8)
+        working-directory: android
+        run: sh ./gradlew --no-daemon assembleDebug assembleRelease
