@@ -7,7 +7,7 @@ import { isLegacyStudioDoc, fromLegacyStudio } from '../model/legacy';
 import { storage, go, toast, persistent, pushSite } from './store';
 import * as sync from './sync';
 import { Icon, IconBtn, Btn, Logo, confirmAsk, ask } from './ui';
-import { useFrame, frameDoc } from './Canvas';
+import { useFrame, frameDoc, FRAME_SANDBOX } from './Canvas';
 import { download, fileName } from './files';
 import { carryOverPrevious } from './carryover';
 import { vitrea } from '../content/demos/vitrea';
@@ -47,7 +47,7 @@ function Thumb({ s }: { s: Site }) {
   useEffect(() => { const el = box.current!; const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); const io = new IntersectionObserver(es => es[0].isIntersecting && setVis(true), { rootMargin: '200px' }); io.observe(el); return () => { ro.disconnect(); io.disconnect(); }; }, []);
   useEffect(() => { if (ready.value) post({ type: 'load', site: s, mode: 'thumb' }); }, [ready.value, s.updated, s.id]);
   const k = w / 1280;
-  return <div class="thumbv" ref={box} aria-hidden="true">{vis && <iframe ref={ref} tabIndex={-1} title="" srcdoc={frameDoc()} style={{ width: '1280px', height: '800px', transform: `scale(${k})` }} />}</div>;
+  return <div class="thumbv" ref={box} aria-hidden="true">{vis && <iframe ref={ref} tabIndex={-1} title="" sandbox={FRAME_SANDBOX} srcdoc={frameDoc()} style={{ width: '1280px', height: '800px', transform: `scale(${k})` }} />}</div>;
 }
 
 async function createFrom(t: Template) {

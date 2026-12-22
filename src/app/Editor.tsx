@@ -5,7 +5,7 @@ import { migrate } from '../model/migrate';
 import { download, copyText, fileName } from './files';
 import { site, page, pageId, node, selected, bp, slot, leftTab, inspTab, sheet, testMode, showTimeline, previewOpen, exportOpen, canUndo, canRedo, undo, redo, go, saveState, flushSave, toast, varPreview, type LeftTab, type InspTab } from './store';
 import { Icon, IconBtn, Btn, Logo } from './ui';
-import { Canvas, useFrame, frameDoc, RUNTIME } from './Canvas';
+import { Canvas, useFrame, frameDoc, RUNTIME, FRAME_SANDBOX } from './Canvas';
 import { Layers, Insert, Pages, Assets, Data, System } from './panels';
 import { StylePanel, MotionPanel, InteractPanel, ContentPanel } from './inspector';
 import { Timeline } from './Timeline';
@@ -116,7 +116,7 @@ function Preview() {
   const w = BREAKPOINTS.find(b => b.id === dev)!.width;
   return <div class="preview" role="dialog" aria-label="Vista previa">
     <header><b>Vista previa</b><div class="devs">{BREAKPOINTS.map(b => <button type="button" class={dev === b.id ? 'on' : ''} aria-pressed={dev === b.id} onClick={() => setDev(b.id)} title={b.label}><Icon n={b.id} size={17} /></button>)}</div><Btn icon="close" onClick={() => (previewOpen.value = false)}>Cerrar</Btn></header>
-    <div class="pv-stage"><iframe ref={ref} title="Vista previa del sitio" srcdoc={frameDoc()} style={{ width: dev === 'desktop' ? '100%' : Math.min(w, innerWidth - 16) + 'px', maxWidth: '100%' }} /></div>
+    <div class="pv-stage"><iframe ref={ref} title="Vista previa del sitio" sandbox={FRAME_SANDBOX} srcdoc={frameDoc()} style={{ width: dev === 'desktop' ? '100%' : Math.min(w, innerWidth - 16) + 'px', maxWidth: '100%' }} /></div>
   </div>;
 }
 
