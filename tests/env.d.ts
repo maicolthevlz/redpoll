@@ -9,3 +9,6 @@ declare module 'node:fs' {
 declare module 'node:child_process' {
   export function execSync(cmd: string, opts?: Record<string, unknown>): unknown;
 }
+declare module 'node:crypto' {
+  export function createHash(alg: string): { update(s: string, enc?: string): { digest(enc: 'base64'): string } };
+}
