@@ -3,6 +3,7 @@ import type { Site, Breakpoint, RNode, Page, Style, Fragment } from '../model/ty
 import { clone, findPage, uid } from '../model/core';
 import { migrate } from '../model/migrate';
 import { sanitizeSite } from '../model/sanitize';
+import { logError } from './errors';
 import * as sync from './sync';
 
 /* ---------- Persistencia (IndexedDB con respaldo en memoria) ---------- */
@@ -131,7 +132,7 @@ async function writeNow() {
   clearTimeout(saveT); saveT = 0; firstPending = 0;
   const s = site.value; if (!s) return;
   try { await storage.put('projects', s); saveState.value = 'saved'; afterSave(s); }
-  catch { saveState.value = 'error'; }
+  catch (e) { saveState.value = 'error'; logError('guardado', e); }
 }
 export async function flushSave() { if (saveState.value === 'saving' || saveT) await writeNow(); }
 // Al cerrar la pestaña o pasar la app a segundo plano se guarda lo pendiente.
@@ -161,7 +162,7 @@ export async function pushSite(id: string) {
       sync.adopt(r.conflict);
       toast('Este sitio cambió en otro dispositivo. Guardamos esa versión como proyecto aparte.');
       await sync.push(s);
-    } catch { /* el estado de sincronización ya muestra el error */ }
+    } catch (e) { logError('sincronización', e, 'conflicto'); /* el estado de sincronización ya muestra el error */ }
   }
 }
 
