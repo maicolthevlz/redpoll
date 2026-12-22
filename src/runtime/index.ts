@@ -14,7 +14,11 @@ function boot() {
   let host = d.getElementById('rp-root');
   if (!host) { host = d.createElement('div'); host.id = 'rp-root'; d.body.appendChild(host); }
   let eng: Engine | null = null; let bridge: EditBridge | null = null; let site: Site | null = null;
-  const send = (m: any) => { try { w.parent !== w && w.parent.postMessage({ rp: 1, ...m }, '*'); } catch {} };
+  // Sitio exportado: lleva su propio JSON y no habla con nadie. Solo el lienzo, la vista
+  // previa y las miniaturas del editor (iframes sin #rp-site) aceptan mensajes.
+  const embedded = d.getElementById('rp-site');
+  const framed = w.parent !== w;
+  const send = (m: any) => { if (embedded || !framed) return; try { w.parent.postMessage({ rp: 1, ...m }, '*'); } catch {} };
 
   const slugFromHash = () => (w.location.hash.match(/^#\/([\w-]+)/) || [])[1];
   const start = (s: Site, mode: Mode, page?: string, extra: any = {}) => {
@@ -31,12 +35,14 @@ function boot() {
     send({ type: 'rendered', page: eng.page.id, height: d.documentElement.scrollHeight });
   };
 
-  w.addEventListener('message', e => {
+  if (!embedded && framed) w.addEventListener('message', e => {
+    // Solo la ventana que nos contiene (el editor) puede cargar o manejar el lienzo.
+    if (e.source !== w.parent) return;
     const m = e.data; if (!m || m.rp !== 1) return;
     switch (m.type) {
       case 'load': start(m.site, m.mode, m.page, m); break;
       // El editor puede registrar su escucha después de nuestro primer 'ready': lo repetimos a petición.
-      case 'hello': if (!d.getElementById('rp-site')) send({ type: 'ready' }); break;
+      case 'hello': send({ type: 'ready' }); break;
       case 'select': bridge?.select(m.id, false); if (m.reveal && m.id) bridge?.reveal(m.id); break;
       case 'pick': bridge?.setPick(!!m.on); break;
       case 'links': if (bridge) bridge.showLinks = !!m.on; break;
@@ -58,7 +64,6 @@ function boot() {
   });
   const anchorEl = (h: string) => { try { return d.getElementById(decodeURIComponent(h.slice(1))); } catch { return null; } };
 
-  const embedded = d.getElementById('rp-site');
   if (embedded) {
     try { start(JSON.parse(embedded.textContent || '{}'), 'live'); } catch (err) { host.textContent = 'No se pudo abrir este sitio.'; }
   } else send({ type: 'ready' });
