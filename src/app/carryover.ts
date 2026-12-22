@@ -1,5 +1,6 @@
 import { fromLegacyStudio, isLegacyStudioDoc } from '../model/legacy';
 import type { Site } from '../model/types';
+import { sanitizeSite } from '../model/sanitize';
 
 /** Clave donde la versión anterior de REDPOLL (Angular) guardaba sus sitios en este mismo origen. */
 export const PREVIOUS_KEY = 'redpoll.site-documents.v7';
@@ -37,7 +38,7 @@ export async function carryOverPrevious(store: ProjectStore, ls: Storage | null 
     if (id === 'lg-') { res.skipped++; continue; }
     if (have.has(id)) continue;
     let site: Site;
-    try { const r = fromLegacyStudio(doc); site = r.site; res.missingImages += r.report.missingImages; } catch { res.skipped++; continue; }
+    try { const r = fromLegacyStudio(doc); site = sanitizeSite(r.site); res.missingImages += r.report.missingImages; } catch { res.skipped++; continue; }
     site.id = id;
     await store.put('projects', site);
     have.add(id); res.imported++;

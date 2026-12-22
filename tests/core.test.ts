@@ -5,6 +5,7 @@ import { migrate } from '../src/model/migrate';
 import { decls, siteCSS } from '../src/runtime/css';
 import { sanitizeSVG } from '../src/runtime/engine';
 import { SCHEMA_VERSION } from '../src/model/types';
+import { JSDOM } from 'jsdom';
 
 describe('expresiones', () => {
   const cart = listView([{ key: 'a', qty: 2, price: 10 }, { key: 'b', qty: 1, price: 5 }]);
@@ -84,7 +85,8 @@ describe('CSS', () => {
     expect(css).toContain(`:hover{color:green}`);
   });
   it('limpia SVG peligroso', () => {
-    const out = sanitizeSVG('<svg onload="x()"><script>alert(1)</script><a href="javascript:x">a</a><circle r="2"/></svg>');
+    // El saneador usa el DOM del navegador (DOMPurify); en Node se le da uno de jsdom.
+    const out = sanitizeSVG('<svg onload="x()"><script>alert(1)</script><a href="javascript:x">a</a><circle r="2"/></svg>', new JSDOM('').window as any);
     expect(out).not.toMatch(/onload|script|javascript/);
     expect(out).toContain('<circle');
   });

@@ -6,7 +6,10 @@ import * as core from '../model/core';
 import { Home, homeBack, homeTab, tabFromHash } from './Home';
 import { Editor } from './Editor';
 import { Dialogs, dismissDialog } from './ui';
+import { installErrorHandlers } from './errors';
 import './styles.css';
+
+installErrorHandlers(window);
 
 function App() {
   const r = route.value;

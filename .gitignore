@@ -4,3 +4,11 @@ runtime-dist/
 tmp/
 *.log
 .DS_Store
+# Secretos y claves: nunca al repositorio.
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem

@@ -3,11 +3,13 @@ import { signal } from '@preact/signals';
 import type { Site } from '../model/types';
 import { newSite, uid } from '../model/core';
 import { migrate } from '../model/migrate';
+import { sanitizeSite } from '../model/sanitize';
+import { readErrors, clearErrors, logError } from './errors';
 import { isLegacyStudioDoc, fromLegacyStudio } from '../model/legacy';
 import { storage, go, toast, persistent, pushSite } from './store';
 import * as sync from './sync';
 import { Icon, IconBtn, Btn, Logo, confirmAsk, ask } from './ui';
-import { useFrame, frameDoc } from './Canvas';
+import { useFrame, frameDoc, FRAME_SANDBOX } from './Canvas';
 import { download, fileName } from './files';
 import { carryOverPrevious } from './carryover';
 import { vitrea } from '../content/demos/vitrea';
@@ -47,7 +49,7 @@ function Thumb({ s }: { s: Site }) {
   useEffect(() => { const el = box.current!; const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); const io = new IntersectionObserver(es => es[0].isIntersecting && setVis(true), { rootMargin: '200px' }); io.observe(el); return () => { ro.disconnect(); io.disconnect(); }; }, []);
   useEffect(() => { if (ready.value) post({ type: 'load', site: s, mode: 'thumb' }); }, [ready.value, s.updated, s.id]);
   const k = w / 1280;
-  return <div class="thumbv" ref={box} aria-hidden="true">{vis && <iframe ref={ref} tabIndex={-1} title="" srcdoc={frameDoc()} style={{ width: '1280px', height: '800px', transform: `scale(${k})` }} />}</div>;
+  return <div class="thumbv" ref={box} aria-hidden="true">{vis && <iframe ref={ref} tabIndex={-1} title="" sandbox={FRAME_SANDBOX} srcdoc={frameDoc()} style={{ width: '1280px', height: '800px', transform: `scale(${k})` }} />}</div>;
 }
 
 async function createFrom(t: Template) {
@@ -63,8 +65,8 @@ export function parseImport(raw: any): { sites: Site[]; converted: number } {
   const sites: Site[] = []; let converted = 0;
   for (const r of rows) {
     const doc = r && typeof r === 'object' && r.document && typeof r.document === 'object' ? r.document : r;
-    if (isLegacyStudioDoc(doc)) { const { site } = fromLegacyStudio(structuredClone(doc)); if (r?.name) site.name = String(r.name); sites.push(site); converted++; }
-    else sites.push(migrate(doc));
+    if (isLegacyStudioDoc(doc)) { const { site } = fromLegacyStudio(structuredClone(doc)); if (r?.name) site.name = String(r.name); sites.push(sanitizeSite(site)); converted++; }
+    else sites.push(sanitizeSite(migrate(doc)));
   }
   return { sites, converted };
 }
@@ -76,7 +78,7 @@ function ImportButton({ onDone, label = 'Importar' }: { onDone: () => void; labe
       for (const s of sites) { s.id = uid('site'); s.updated = Date.now(); await storage.put('projects', s); }
       toast(sites.length === 1 ? `"${sites[0].name}" importado${converted ? ' desde REDPOLL Studio' : ''}` : `${sites.length} proyectos importados${converted ? ` (${converted} desde REDPOLL Studio)` : ''}`);
       onDone();
-    } catch (e: any) { toast(e?.message?.includes('REDPOLL') ? e.message : 'No se pudo leer el archivo. Usa un .redpoll.json exportado desde REDPOLL.'); }
+    } catch (e: any) { logError('importar', e instanceof SyntaxError ? 'JSON no válido' : e); toast(e?.message?.includes('REDPOLL') ? e.message : 'No se pudo leer el archivo. Usa un .redpoll.json exportado desde REDPOLL.'); }
   };
   return <label class="btn ghost up"><Icon n="upload" size={16} /><span>{label}</span><input type="file" accept=".json,application/json" onChange={e => { const i = e.target as HTMLInputElement; const f = i.files?.[0]; if (f) run(f); i.value = ''; }} /></label>;
 }
@@ -145,6 +147,16 @@ function Templates({ compact }: { compact?: boolean }) {
   </>;
 }
 
+/** Registro local de fallos: se puede descargar para enviarlo o borrar. No incluye proyectos. */
+function ErrorLog() {
+  const [n, setN] = useState(() => readErrors().length);
+  return <section class="scard">
+    <h3><Icon n="info" size={18} />Registro de errores</h3>
+    <p class="sub">{n ? `${n} ${n === 1 ? 'error guardado' : 'errores guardados'} en este dispositivo.` : 'Sin errores registrados.'} Solo guarda el tipo de fallo y un mensaje corto, nunca el contenido de tus proyectos.</p>
+    {n > 0 && <div class="row-b"><Btn kind="ghost" icon="download" onClick={() => download('redpoll-errores.json', JSON.stringify(readErrors(), null, 2), 'application/json')}>Descargar registro</Btn><Btn kind="ghost" onClick={() => { clearErrors(); setN(0); }}>Borrar registro</Btn></div>}
+  </section>;
+}
+
 function Settings({ reload }: { reload: () => void }) {
   const cfg = sync.config.value;
   const [url, setUrl] = useState(cfg.url); const [busy, setBusy] = useState(false);
@@ -159,7 +171,7 @@ function Settings({ reload }: { reload: () => void }) {
     if (entries) {
       const local = await storage.all('projects') as Site[];
       const p = sync.plan(local, entries);
-      for (const e of p.download) { try { const { site } = sync.toLocal(e); await storage.put('projects', site); } catch {} }
+      for (const e of p.download) { try { const { site } = sync.toLocal(e); await storage.put('projects', site); } catch (err) { logError('sincronización', err, 'descarga'); } }
       for (const s of p.upload) await pushSite(s.id);
       toast(`Sincronizado: ${p.download.length} recibidos, ${p.upload.length} enviados${p.legacy.length ? `, ${p.legacy.length} de REDPOLL Studio por convertir` : ''}`);
       reload();
@@ -192,6 +204,7 @@ function Settings({ reload }: { reload: () => void }) {
       <div class="row-b"><ImportButton onDone={reload} label="Importar archivo" /><Btn kind="ghost" onClick={async () => { const ok = await navigator.storage?.persist?.(); toast(ok ? 'El navegador conservará tus proyectos' : 'El navegador decide cuándo liberar espacio'); }}>Pedir almacenamiento permanente</Btn></div>
       <p class="note">Importar acepta proyectos .redpoll.json, proyectos de REDPOLL Studio y el archivo sites.json de su API.</p>
     </section>
+    <ErrorLog />
     <section class="scard">
       <h3><Icon n="info" size={18} />Acerca de</h3>
       <p class="sub">REDPOLL construye sitios web con capas, estilos por dispositivo, movimiento, interacciones y 3D. Lo que ves al editar es lo que se exporta: el editor, la vista previa y el sitio publicado usan el mismo motor.</p>
@@ -208,7 +221,7 @@ export function Home() {
       try {
         const r = await carryOverPrevious(storage);
         if (r?.imported) toast(`Recuperamos ${r.imported === 1 ? 'un proyecto' : `${r.imported} proyectos`} de la versión anterior.${r.missingImages ? ' Sus imágenes quedan como marcadores para reemplazar.' : ''}`);
-      } catch { toast('No pudimos traer los proyectos de la versión anterior. Lo intentaremos de nuevo al abrir.'); }
+      } catch (e) { logError('arrastre', e); toast('No pudimos traer los proyectos de la versión anterior. Lo intentaremos de nuevo al abrir.'); }
       await load();
     })();
   }, []);

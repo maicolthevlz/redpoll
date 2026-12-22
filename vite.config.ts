@@ -4,5 +4,5 @@ import { viteSingleFile } from 'vite-plugin-singlefile';
 export default defineConfig({
   plugins: [preact(), viteSingleFile()],
   build: { target: 'es2020', assetsInlineLimit: 100000000, chunkSizeWarningLimit: 4000 },
-  test: { environment: 'node' }
+  test: { environment: 'node', globalSetup: ['tests/global-setup.ts'] }
 } as any);

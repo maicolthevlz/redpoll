@@ -19,6 +19,30 @@ android {
         manifestPlaceholders = [label: 'Redpoll QA']
     }
 
+    // Firma de publicación: solo desde variables de entorno (nunca un keystore en el repositorio).
+    // Si no están definidas, assembleRelease genera un APK sin firmar.
+    def ks = System.getenv('REDPOLL_KEYSTORE')
+    signingConfigs {
+        if (ks) {
+            release {
+                storeFile file(ks)
+                storePassword System.getenv('REDPOLL_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('REDPOLL_KEY_ALIAS')
+                keyPassword System.getenv('REDPOLL_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8: minifica y quita lo que no se usa. El puente JavaScript se conserva en proguard-rules.pro.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (ks) signingConfig signingConfigs.release
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17

@@ -10,6 +10,10 @@ import { handleKey } from './actions';
 
 export const RUNTIME = runtime as string;
 export const frameDoc = (bg?: string) => frameHTML(RUNTIME, { bg });
+/** Los iframes del runtime pintan contenido no confiable (proyectos importados o sincronizados).
+    Sin allow-same-origin quedan en un origen opaco: no ven IndexedDB, localStorage ni el DOM
+    del editor, y solo se comunican por postMessage. */
+export const FRAME_SANDBOX = 'allow-scripts';
 
 /** Iframe con el runtime. Reutilizado por el lienzo, la vista previa y las miniaturas. */
 export function useFrame(onMsg: (m: any) => void) {
@@ -91,7 +95,7 @@ export function Canvas() {
   (Canvas as any).post = post;
   return <div class={`canvas ${picking.value ? 'picking' : ''}`} ref={wrap}>
     <div class="artboard" style={{ width: devW * scale + 'px', height: frameH * scale + 'px', marginTop: pad + 'px' }}>
-      <iframe ref={ref} title="Lienzo de edición" srcdoc={frameDoc()} style={{ width: devW + 'px', height: frameH + 'px', transform: `scale(${scale})` }} />
+      <iframe ref={ref} title="Lienzo de edición" sandbox={FRAME_SANDBOX} srcdoc={frameDoc()} style={{ width: devW + 'px', height: frameH + 'px', transform: `scale(${scale})` }} />
     </div>
     {picking.value && <div class="pickbar" role="status"><b>Elige en el lienzo:</b> {picking.value.label}<button type="button" onClick={() => (picking.value = null)}>Cancelar</button></div>}
   </div>;

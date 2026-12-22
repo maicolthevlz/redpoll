@@ -20,9 +20,10 @@ Con `?qa` en la dirección se expone `window.__rp` (estado y modelo) para medir 
 ```bash
 npm run build
 cd android && ./gradlew assembleDebug   # app/build/outputs/apk/debug/app-debug.apk
+cd android && ./gradlew assembleRelease # release con R8; firmada solo si existen REDPOLL_KEYSTORE* (ver .env.example)
 ```
 
-- `applicationId` `com.voran.redpoll.qa`, versión `0.2.0-qa` (código 2). Va firmada con la clave de depuración: sirve para QA y no es una versión comercial. No hay configuración de firma de publicación, así que tampoco se genera AAB.
+- `applicationId` `com.voran.redpoll.qa`, versión `0.2.1-qa` (código 3). El APK de QA va firmado con la clave de depuración. La compilación release minifica con R8 y lee la firma de publicación de las variables `REDPOLL_KEYSTORE`, `REDPOLL_KEYSTORE_PASSWORD`, `REDPOLL_KEY_ALIAS` y `REDPOLL_KEY_PASSWORD`; el keystore nunca va en el repositorio.
 - **Exportar** guarda en `Descargas/Redpoll` mediante el puente `RedpollAndroid.saveFile`. En Android 10 o superior usa MediaStore; en Android 6 a 9 abre el diálogo de guardado del sistema. No pide permisos de almacenamiento.
 - **Importar** y **Subir recursos** abren el selector de archivos del sistema.
 - **Atrás** cierra diálogos, paneles y el modo prueba; luego sale del editor y vuelve a Inicio; desde Inicio sale de la app.
@@ -111,6 +112,8 @@ Cada guardado local se sube 1,5 s después. Si otro dispositivo cambió el sitio
 - **Publicación**: "Exportar" genera un HTML autónomo y un `.redpoll.json`; el alojamiento corre por cuenta del usuario. La API .NET solo sincroniza proyectos y no publica sitios.
 - **Proyectos convertidos de la versión anterior**: las imágenes de la biblioteca antigua no viajan en el documento y quedan como marcadores para reemplazar.
 - **Recursos**: imágenes, videos y modelos se guardan dentro del proyecto como data URL (aviso a partir de 3 MB, límite de 12 MB por archivo).
+- **Seguridad del contenido**: lienzo, vista previa y miniaturas son iframes con `sandbox="allow-scripts"` (origen opaco: no ven los demás proyectos). El SVG se limpia con DOMPurify y los enlaces solo admiten http, https, mailto, tel y rutas relativas, al pintar y al importar, sincronizar o convertir. El sitio exportado lleva una CSP en `<meta>` que solo permite sus propios scripts (por hash) y jsDelivr, y no acepta mensajes de otras ventanas. Una CSP en `<meta>` no puede fijar `frame-ancestors`: si no quieres que otros sitios enmarquen el tuyo, añade en el hosting la cabecera `Content-Security-Policy: frame-ancestors 'self'`. En la vista previa los enlaces que abren pestaña nueva no se abren (el sandbox no permite ventanas emergentes); en el sitio exportado sí.
+- **Registro de errores**: Ajustes › Registro de errores guarda los últimos 50 fallos en este dispositivo, sin contenido de proyectos, y permite descargarlo.
 - **Dependencias de red del sitio exportado**: three.js y las fuentes se cargan desde jsDelivr. Sin red, las escenas muestran su alternativa y el texto usa fuentes del sistema.
 - **Editor de componentes**: el original se edita en una página temporal y se aplica con "Aplicar al componente"; las anulaciones por instancia cubren texto e imagen.
 - **Línea de tiempo**: completa en pantallas anchas; en teléfono cada movimiento se ajusta desde su tarjeta.

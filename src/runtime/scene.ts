@@ -1,4 +1,5 @@
 import type { SceneProps, ScenePose } from '../model/types';
+import { safeColor, SCENE_DEFAULTS } from '../model/sanitize';
 
 /* Escenas 3D reutilizables. three.js se carga bajo demanda desde la CDN la primera vez
    que una página contiene una escena; si WebGL no existe o la carga falla, se muestra
@@ -26,12 +27,26 @@ const SIL: Record<string, string> = {
   box: 'M20 40h80v100H20z', capsule: 'M40 30a20 20 0 0 1 40 0v120a20 20 0 0 1-40 0z',
   candle: 'M14 90h92v64a8 8 0 0 1-8 8H22a8 8 0 0 1-8-8zM60 52c8 10 8 20 0 26-8-6-8-16 0-26'
 };
-export function fallbackHTML(p: SceneProps): string {
+const SVG_NS = 'http://www.w3.org/2000/svg';
+/** Alternativa sin WebGL (y miniaturas). Se construye con nodos del DOM, nunca con texto
+    interpolado: un color o un fondo ajeno no pueden convertirse en HTML. */
+export function fallbackNode(doc: Document, p: SceneProps): HTMLElement | null {
   const f = p.fallback || '';
-  if (/^(https?:|data:|blob:|asset:)/.test(f)) return '';
-  const bg = f || `radial-gradient(60% 60% at 50% 45%, ${p.accent}33, transparent 70%)`;
-  return `<div class="rp-scene-fb" style="background:${bg.replace(/"/g, '')}"><svg viewBox="0 0 120 190" style="width:min(40%,220px);height:auto;opacity:.85" aria-hidden="true"><path d="${SIL[p.primitive] || SIL.orb}" fill="${p.liquid?.color || p.color}" fill-opacity=".55" stroke="${p.accent}" stroke-width="2"/></svg></div>`;
+  if (/^(https?:|data:|blob:|asset:)/.test(f)) return null;
+  const accent = safeColor(p.accent, SCENE_DEFAULTS.accent);
+  const fill = safeColor(p.liquid?.color || p.color, SCENE_DEFAULTS.color);
+  const box = doc.createElement('div'); box.className = 'rp-scene-fb';
+  // Asignar por la propiedad de estilo: un valor no válido se descarta, no se interpreta.
+  box.style.background = f || `radial-gradient(60% 60% at 50% 45%, ${/^#[0-9a-f]{6}$/i.test(accent) ? accent + '33' : accent}, transparent 70%)`;
+  const svg = doc.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 120 190'); svg.setAttribute('style', 'width:min(40%,220px);height:auto;opacity:.85'); svg.setAttribute('aria-hidden', 'true');
+  const path = doc.createElementNS(SVG_NS, 'path');
+  path.setAttribute('d', SIL[p.primitive] || SIL.orb); path.setAttribute('fill', fill); path.setAttribute('fill-opacity', '.55');
+  path.setAttribute('stroke', accent); path.setAttribute('stroke-width', '2');
+  svg.appendChild(path); box.appendChild(svg);
+  return box;
 }
+const addFallback = (host: HTMLElement, p: SceneProps) => { const el = fallbackNode(host.ownerDocument, p); if (el) host.appendChild(el); };
 
 const ENV: Record<string, [number, number, number]> = { studio: [0xffffff, 0xffffff, 0xcfe6ff], warm: [0xfff0d6, 0xffb860, 0xffd9a0], cool: [0xd6f4ff, 0x9fe8f0, 0xffffff], night: [0xffffff, 0xff3020, 0x5070ff] };
 
@@ -261,15 +276,15 @@ export class SceneManager {
     host.classList.add('rp-scene');
     this.seen.add(key);
     const p = { ...props, model: props.model ? this.resolveUrl(props.model) : props.model, fallback: props.fallback ? this.resolveUrl(props.fallback) : props.fallback };
-    if (p.fallback && /^(https?:|data:|blob:)/.test(p.fallback)) host.style.backgroundImage = `url("${p.fallback}")`;
-    if (this.mode === 'thumb' || !hasWebGL(host.ownerDocument)) { host.insertAdjacentHTML('beforeend', fallbackHTML(p)); return; }
+    if (p.fallback && /^(https?:|data:|blob:)/.test(p.fallback)) host.style.backgroundImage = `url(${JSON.stringify(p.fallback)})`;
+    if (this.mode === 'thumb' || !hasWebGL(host.ownerDocument)) { addFallback(host, p); return; }
     const ex = this.views.get(key);
     if (ex) { ex.reparent(host); ex.update(p, over); return; }
     loadThree(this.win).then(T => {
       if (!host.isConnected || this.views.has(key)) return;
       try { this.views.set(key, new SceneView(host, p, T, this.mode, this.reduced)); host.style.backgroundImage = ''; }
-      catch (e) { host.insertAdjacentHTML('beforeend', fallbackHTML(p)); }
-    }).catch(() => { if (!host.querySelector('.rp-scene-fb')) host.insertAdjacentHTML('beforeend', fallbackHTML(p)); });
+      catch (e) { addFallback(host, p); }
+    }).catch(() => { if (!host.querySelector('.rp-scene-fb')) addFallback(host, p); });
   }
   end() { for (const [k, v] of this.views) if (!this.seen.has(k)) { v.destroy(); this.views.delete(k); } }
   get(key: string) { return this.views.get(key); }
