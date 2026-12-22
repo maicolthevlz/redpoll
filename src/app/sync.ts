@@ -2,6 +2,7 @@ import { signal } from '@preact/signals';
 import type { Site } from '../model/types';
 import { migrate } from '../model/migrate';
 import { isLegacyStudioDoc, fromLegacyStudio } from '../model/legacy';
+import { sanitizeSite } from '../model/sanitize';
 export { isLegacyStudioDoc };
 
 /* Sincronización opcional con la API de REDPOLL (ASP.NET Core, `apps/api` del estudio anterior).
@@ -94,8 +95,8 @@ export async function list(): Promise<RemoteEntry[] | null> {
 /** Convierte una entrada del servidor en un proyecto de este editor. Los de REDPOLL Studio se
     convierten a una copia nueva y el original del servidor no se toca. */
 export function toLocal(e: RemoteEntry): { site: Site; converted: boolean } {
-  if (e.kind === 'legacy') { const { site } = fromLegacyStudio(structuredClone(e.remote.document)); site.name = e.remote.name || site.name; return { site, converted: true }; }
-  const site = migrate(structuredClone(e.remote.document)); setVersion(site.id, e.remote.version); return { site, converted: false };
+  if (e.kind === 'legacy') { const { site } = fromLegacyStudio(structuredClone(e.remote.document)); site.name = e.remote.name || site.name; return { site: sanitizeSite(site), converted: true }; }
+  const site = sanitizeSite(migrate(structuredClone(e.remote.document))); setVersion(site.id, e.remote.version); return { site, converted: false };
 }
 
 /** Plan de reconciliación entre lo local y el servidor (función pura, probada aparte). */

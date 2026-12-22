@@ -3,6 +3,7 @@ import { signal } from '@preact/signals';
 import type { Site } from '../model/types';
 import { newSite, uid } from '../model/core';
 import { migrate } from '../model/migrate';
+import { sanitizeSite } from '../model/sanitize';
 import { isLegacyStudioDoc, fromLegacyStudio } from '../model/legacy';
 import { storage, go, toast, persistent, pushSite } from './store';
 import * as sync from './sync';
@@ -63,8 +64,8 @@ export function parseImport(raw: any): { sites: Site[]; converted: number } {
   const sites: Site[] = []; let converted = 0;
   for (const r of rows) {
     const doc = r && typeof r === 'object' && r.document && typeof r.document === 'object' ? r.document : r;
-    if (isLegacyStudioDoc(doc)) { const { site } = fromLegacyStudio(structuredClone(doc)); if (r?.name) site.name = String(r.name); sites.push(site); converted++; }
-    else sites.push(migrate(doc));
+    if (isLegacyStudioDoc(doc)) { const { site } = fromLegacyStudio(structuredClone(doc)); if (r?.name) site.name = String(r.name); sites.push(sanitizeSite(site)); converted++; }
+    else sites.push(sanitizeSite(migrate(doc)));
   }
   return { sites, converted };
 }
