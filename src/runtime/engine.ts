@@ -3,6 +3,7 @@ import { siteCSS, fontFamiliesUsed, fontLinks } from './css';
 import { listView, parseInitial, resolveBinding, template, testAll, hasTemplate, type Scope, type ListItem } from './expr';
 import { MotionEngine } from './motion';
 import { SceneManager } from './scene';
+import { sanitizeSVG, safeUrl } from '../model/sanitize';
 
 export type Mode = 'live' | 'edit' | 'thumb';
 export interface EngineOpts { mode: Mode; page?: string; reveal?: string[]; varOverrides?: Record<string, any>; onNavigate?: (pageId: string) => void }
@@ -10,14 +11,7 @@ export interface EngineOpts { mode: Mode; page?: string; reveal?: string[]; varO
 const TAGS = new Set(['div', 'section', 'header', 'footer', 'nav', 'main', 'article', 'aside', 'ul', 'ol', 'li', 'figure', 'form', 'a', 'span', 'label', 'fieldset', 'dialog']);
 const TEXT_TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'span', 'blockquote', 'li', 'small', 'strong', 'em', 'label', 'figcaption', 'div', 'dt', 'dd']);
 
-export function sanitizeSVG(s: string): string {
-  return String(s || '')
-    .replace(/<\s*(script|foreignObject|iframe|object|embed)[\s\S]*?<\s*\/\s*\1\s*>/gi, '')
-    .replace(/<\s*(script|foreignObject|iframe|object|embed)[^>]*>/gi, '')
-    .replace(/\son\w+\s*=\s*(".*?"|'.*?'|[^\s>]+)/gi, '')
-    .replace(/(href|xlink:href)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '');
-}
-const safeUrl = (u: string) => (/^\s*javascript:/i.test(u) ? '' : u);
+export { sanitizeSVG } from '../model/sanitize';
 
 interface Bound { el: HTMLElement; node: RNode; scope: Scope; key: string }
 interface Rep { el: HTMLElement; node: RNode; scope: Scope; nodes: Record<string, RNode> }
@@ -95,7 +89,7 @@ export class Engine {
   url(s?: string): string {
     if (!s) return '';
     if (s.startsWith('asset:')) return this.site.assets.find(a => a.id === s.slice(6))?.url || '';
-    return safeUrl(s);
+    return safeUrl(s, 'media');
   }
   private clear() {
     this.cleanup.forEach(f => f()); this.cleanup = [];
@@ -161,7 +155,7 @@ export class Engine {
         v.setAttribute('muted', '');
         break;
       }
-      case 'svg': { el = d.createElement('div'); el.classList.add('rp-svg'); el.innerHTML = sanitizeSVG(p.svg || ''); el.setAttribute('aria-hidden', p.ariaLabel ? 'false' : 'true'); if (p.ariaLabel) { el.setAttribute('role', 'img'); } break; }
+      case 'svg': { el = d.createElement('div'); el.classList.add('rp-svg'); el.innerHTML = sanitizeSVG(p.svg || '', this.win); el.setAttribute('aria-hidden', p.ariaLabel ? 'false' : 'true'); if (p.ariaLabel) { el.setAttribute('role', 'img'); } break; }
       case 'input': el = this.buildInput(n, scope); break;
       case 'scene3d': {
         el = d.createElement('div');
